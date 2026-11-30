@@ -83,6 +83,22 @@
   level: beginner
   languages:
   - typescript
+- title: Browser Game with Server-Ready Rules
+  seo_title: Generate a Multiplayer-Ready Browser Game with the Grok API
+  path: examples/browser-game-server-rules/python/guide.ipynb
+  icon: code
+  description: Ask Grok for a one-file browser game whose rules also run on a game server, then check it by playing a full match in V8 and send any problem back.
+  date: 2026-11-30
+  authors:
+  - Mathieu Duperré
+  tags:
+  - chat
+  - structured-output
+  - reasoning
+  type: recipe
+  level: intermediate
+  languages:
+  - python
 - title: Company to Call Brief
   seo_title: 'AI Sales Call Prep: Research an Account with the Grok API'
   path: examples/company-to-call-brief/README.md

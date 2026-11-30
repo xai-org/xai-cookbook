@@ -26,6 +26,7 @@ Every example is a folder under [`examples/`](examples/) with a README that expl
 | [Article to Read-Along](examples/article-to-read-along/) | Turn any article into audio that highlights each word as it's spoken, using the per-character timestamps from text to speech, and click a word to jump there. | Beginner | [TypeScript](examples/article-to-read-along/typescript/) |
 | [Live Interpreter](examples/live-interpreter/) | Speak one language and hear Grok say it in another a moment later, from a page that connects straight to the realtime voice API with a short-lived token. | Beginner | [TypeScript](examples/live-interpreter/typescript/) |
 | [Photo to Talking Character](examples/photo-to-talking-character/) | Make a drawing, a mascot, or a pet photo talk in a voice you pick, and have a second character answer, with Grok Imagine reference-to-video. | Beginner | [TypeScript](examples/photo-to-talking-character/typescript/) |
+| [Browser Game with Server-Ready Rules](examples/browser-game-server-rules/) | Ask Grok for a one-file browser game whose rules also run on a game server, then check it by playing a full match in V8 and send any problem back. | Intermediate | [Python](examples/browser-game-server-rules/python/) |
 | [Database over MCP](examples/database-over-mcp/) | Serve a SQLite database as a small MCP server that only reads, and watch Grok list its tables, read their schemas, and run SQL through it to answer a question. | Intermediate | [TypeScript](examples/database-over-mcp/typescript/) |
 
 ### Guides
