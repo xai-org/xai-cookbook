@@ -1,0 +1,9 @@
+{
+  "imports": {
+    "@supabase/functions-js": "jsr:@supabase/functions-js@^2",
+    "@supabase/server": "npm:@supabase/server@1.9.2",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.118.0",
+    "@grok/sdk": "npm:@grok/sdk@0.2.13",
+    "@std/encoding": "jsr:@std/encoding@^1"
+  }
+}
