@@ -2,12 +2,12 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Canvas, createCanvas, loadImage } from "@napi-rs/canvas";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 import { FONTS } from "./brand.ts";
 import { renderedHtml, screenshotSite } from "./media.ts";
 import { THEMES, THEME_IDS } from "./themes.ts";
 
-const client = new SpaceXAI({ maxRetries: 3 });
+const client = new Grok({ maxRetries: 3 });
 
 // A brand kit read off a website: the brand's name, colors, font, the look that suits it, a call to action for the end
 // card, and its logo as a transparent PNG, if one of the images it could be works small on a dark video. `note` is Grok's

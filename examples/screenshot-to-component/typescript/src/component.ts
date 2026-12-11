@@ -1,6 +1,6 @@
-import { type CreateParams, SpaceXAI } from "@xai-official/sdk";
+import { type CreateParams, Grok } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 export type Component = { name: string; code: string };
 // A component from a later round, with the differences Grok fixed.

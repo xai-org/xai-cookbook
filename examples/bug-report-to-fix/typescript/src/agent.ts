@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type ClientToolCall, type FunctionToolCall, type InputItem, type ShellCall, SpaceXAI, type Tool } from "@xai-official/sdk";
+import { type ClientToolCall, type FunctionToolCall, Grok, type InputItem, type ShellCall, type Tool } from "@grok/sdk";
 import type { FileChange } from "./diff.ts";
 import { type CommandResult, checkCommand, createWorkspace, listFiles, repoChanges, runCommand, testArgs, writeRepoFile } from "./workspace.ts";
 
 // A run makes a request for every turn, and one failed request would end the run and lose its work, so a
 // request that fails before Grok has streamed anything is sent again.
-const client = new SpaceXAI({ retryBeforeOutput: true });
+const client = new Grok({ retryBeforeOutput: true });
 
 const MODEL = "grok-4.7";
 // A run that's still calling tools after this many requests stops, so a model that loops can't run up

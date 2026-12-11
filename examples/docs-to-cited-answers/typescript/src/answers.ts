@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 
 // The eval asks several questions at once, so one now and then fails before Grok answers, for example
 // when the API is busy. retryBeforeOutput tries those again, which is safe because nothing has been
 // streamed yet.
-const client = new SpaceXAI({ retryBeforeOutput: true });
+const client = new Grok({ retryBeforeOutput: true });
 
 // npm run ingest saves the collection's ID and its documents here.
 export const COLLECTION_FILE = "output/collection.json";

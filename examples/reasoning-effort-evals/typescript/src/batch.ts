@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { BatchResult, CreateParams, SpaceXAI } from "@xai-official/sdk";
+import type { BatchResult, CreateParams, Grok } from "@grok/sdk";
 
 const POLL_MS = 10_000;
 
@@ -12,7 +12,7 @@ export type BatchEvents = {
 // Sends every request in one batch, keyed by an id that's unique within it, and hands over each result as
 // soon as it's ready, since results arrive one by one and in any order. Returns the ids that got a result.
 export async function sendBatch(
-  client: SpaceXAI,
+  client: Grok,
   name: string,
   requests: Map<string, CreateParams>,
   on: BatchEvents = {},

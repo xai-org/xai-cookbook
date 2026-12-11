@@ -2,9 +2,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 // 16 kHz is the transcription model's own rate, so the server doesn't have to resample.
 export const SAMPLE_RATE = 16000;

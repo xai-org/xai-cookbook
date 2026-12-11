@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { promisify } from "node:util";
-import type { Transcription } from "@xai-official/sdk";
+import type { Transcription } from "@grok/sdk";
 import { type Fit, type Next, type Take, client, fitLine, languageName, round } from "./fit.ts";
 
 const run = promisify(execFile);

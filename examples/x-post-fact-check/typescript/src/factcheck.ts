@@ -1,9 +1,9 @@
-import { type ServerToolCall, SpaceXAI, type Usage } from "@xai-official/sdk";
-import { webSearch, xSearch } from "@xai-official/sdk/tools";
+import { Grok, type ServerToolCall, type Usage } from "@grok/sdk";
+import { webSearch, xSearch } from "@grok/sdk/tools";
 
 // Every claim is researched at once, so now and then a request fails before Grok answers, for example
 // when the API is busy. retryBeforeOutput tries those again, which is safe because nothing has streamed yet.
-const client = new SpaceXAI({ retryBeforeOutput: true });
+const client = new Grok({ retryBeforeOutput: true });
 
 export const SAMPLE_POST = "https://x.com/unusual_whales/status/2106776609457844610";
 const MAX_CLAIMS = 4;

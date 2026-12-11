@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Tool } from "@xai-official/sdk";
+import type { Tool } from "@grok/sdk";
 
 type Contact = { name: string; title: string; role: string; email: string; phone: string; last_contact: string };
 type Meeting = { date: string; type: string; attendees: string[]; notes: string };

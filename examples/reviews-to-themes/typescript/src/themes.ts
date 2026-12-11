@@ -1,10 +1,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { type BatchResult, type CreateParams, SpaceXAI } from "@xai-official/sdk";
+import { type BatchResult, type CreateParams, Grok } from "@grok/sdk";
 
 // Live mode sends CONCURRENCY labeling requests at once, which can run into a rate limit, so a 429 gets a few
 // more retries than the SDK's default of two. The SDK waits as long as the API asks before each one.
-const client = new SpaceXAI({ maxRetries: 5 });
+const client = new Grok({ maxRetries: 5 });
 
 // The models that can label the reviews. grok-4.7 doesn't take batch requests: a batch with it in it is cancelled
 // with "Model grok-4.7 is not supported for batch processing", so it always labels live.

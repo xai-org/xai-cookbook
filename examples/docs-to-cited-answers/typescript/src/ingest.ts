@@ -2,10 +2,10 @@ import { openAsBlob } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 import { COLLECTION_FILE, type Collection } from "./answers.ts";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 // Creating collections and adding documents to them goes through the Management API, which takes a
 // management key instead of an API key. The SDK doesn't cover it, so these calls use fetch.

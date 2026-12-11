@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { type CreateParams, type InputItem, SpaceXAI } from "@xai-official/sdk";
+import { type CreateParams, Grok, type InputItem } from "@grok/sdk";
 import { z } from "zod";
 
 // Several receipts are read at once, so a request now and then fails before Grok answers, for example when
 // the API is busy. retryBeforeOutput tries those again, which is safe because nothing has been streamed yet,
 // and a few more retries than the default ride out a rate limit.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 
 export const MODEL = "grok-4.7";
 // A read that fails the checks gets one more look at the receipt.

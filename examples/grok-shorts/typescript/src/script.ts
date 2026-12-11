@@ -1,5 +1,5 @@
-import { NotFoundError, type ResponseStream, type ServerToolCall, SpaceXAI, type Tool } from "@xai-official/sdk";
-import { webSearch, xSearch } from "@xai-official/sdk/tools";
+import { Grok, NotFoundError, type ResponseStream, type ServerToolCall, type Tool } from "@grok/sdk";
+import { webSearch, xSearch } from "@grok/sdk/tools";
 import type { ChangedFile, PullRequest, Row } from "./github.ts";
 import { sourceLabel } from "./media.ts";
 import type { Persona } from "./persona.ts";
@@ -7,7 +7,7 @@ import { sourceTools, sourcesBrief } from "./sources.ts";
 import { THEMES, THEME_IDS, type ThemeId, freshTheme } from "./themes.ts";
 
 // A Grok request that fails before Grok writes anything is sent again, since the whole video waits on it.
-const client = new SpaceXAI({ retryBeforeOutput: true });
+const client = new Grok({ retryBeforeOutput: true });
 
 // Lockfiles and minified files change a lot of lines that nobody needs explained.
 const SKIPPED = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|poetry\.lock|uv\.lock|Gemfile\.lock|composer\.lock|go\.sum)$|\.min\.(js|css)$/;

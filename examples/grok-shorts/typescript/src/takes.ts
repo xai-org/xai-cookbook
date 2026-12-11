@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import { APIConnectionError, APIError, SpaceXAI, TimeoutError, type VideoGenerateParams, type VideoResponse, stripInvalidSpeechTags } from "@xai-official/sdk";
+import { APIConnectionError, APIError, Grok, TimeoutError, type VideoGenerateParams, type VideoResponse, stripInvalidSpeechTags } from "@grok/sdk";
 import type { Gesture, Mood } from "./script.ts";
 
 // A video starts every take at once, so a rate limit is retried a few more times than the SDK's default of two.
-const client = new SpaceXAI({ maxRetries: 5 });
+const client = new Grok({ maxRetries: 5 });
 const run = promisify(execFile);
 
 // Each line is filmed this many times at once, and the take that says it best is kept, the way a director does.

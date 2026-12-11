@@ -1,9 +1,9 @@
-import { SpaceXAI } from "@xai-official/sdk";
-import { xSearch } from "@xai-official/sdk/tools";
+import { Grok } from "@grok/sdk";
+import { xSearch } from "@grok/sdk/tools";
 
 // Ten searches start at once, so one now and then fails before Grok answers, for example when the API
 // is busy. retryBeforeOutput tries those again, which is safe because nothing has been streamed yet.
-const client = new SpaceXAI({ retryBeforeOutput: true });
+const client = new Grok({ retryBeforeOutput: true });
 
 export const DEFAULT_TOPIC = "SpaceX";
 // X Search returns at most 10 posts per search, so the app runs one search for each of the last DAYS days.

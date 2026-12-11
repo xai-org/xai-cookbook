@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 const DIR = "output/presenters";
 
 // A presenter: how Grok Imagine draws them, the voice the video model speaks in, their personality, which is how they talk

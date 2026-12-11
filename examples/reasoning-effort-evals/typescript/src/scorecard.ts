@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { type BatchResult, type CreateParams, type ModelResponse, SpaceXAI, TimeoutError, isReasoning } from "@xai-official/sdk";
+import { type BatchResult, type CreateParams, Grok, type ModelResponse, TimeoutError, isReasoning } from "@grok/sdk";
 import { z } from "zod";
 import { sendBatch } from "./batch.ts";
 import { type Answer, type Case, type Check, type Task, answerSchema, checkAnswer, freeText, judged } from "./task.ts";
@@ -79,7 +79,7 @@ export type ScorecardEvents = {
 
 type Answered = Omit<Graded, "effort" | "caseId" | "checks" | "passed">;
 type Run = {
-  client: SpaceXAI;
+  client: Grok;
   task: Task;
   model: string;
   answer: z.ZodType<Answer>;
@@ -104,7 +104,7 @@ const Comparison = z.object({ reason: z.string(), better: z.enum(["A", "B", "tie
 export async function runScorecard(task: Task, { batch = false } = {}, on: ScorecardEvents = {}, signal?: AbortSignal): Promise<Scorecard> {
   const started = Date.now();
   const model = batch ? BATCH_MODEL : MODEL;
-  const client = new SpaceXAI({
+  const client = new Grok({
     // CONCURRENCY requests at once can run into a rate limit, so a 429 gets a few more retries than the SDK's
     // default of two, each after a longer wait.
     maxRetries: 5,

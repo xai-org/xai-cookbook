@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { type InputItem, type LanguageModel, SpaceXAI } from "@xai-official/sdk";
+import { Grok, type InputItem, type LanguageModel } from "@grok/sdk";
 
 // When the latest attempt of each request started, by the ID the SDK sends with every attempt of a call.
 const attempts = new Map<string, number>();
 
-const client = new SpaceXAI({
+const client = new Grok({
   // The comparison keeps three chats going at once for a few minutes, which can run into a rate limit on
   // tokens per minute. The SDK waits longer before each retry, up to 30 seconds, so seven retries can wait
   // out a limit like that. It also retries requests that fail before Grok answers, so a chat doesn't stop

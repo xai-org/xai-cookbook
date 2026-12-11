@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 import type { Cut } from "./project.ts";
 
-const client = new SpaceXAI({ maxRetries: 3 });
+const client = new Grok({ maxRetries: 3 });
 const run = promisify(execFile);
 
 // A problem Grok saw in a cut: when, where in the frame from 0 to 1 from the top left, and what to do about it.

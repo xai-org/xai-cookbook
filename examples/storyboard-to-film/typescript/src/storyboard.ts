@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
-import { type ImageResponse, SpaceXAI, stripInvalidSpeechTags } from "@xai-official/sdk";
+import { Grok, type ImageResponse, stripInvalidSpeechTags } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 const run = promisify(execFile);
 
 const NARRATOR = "leo";
