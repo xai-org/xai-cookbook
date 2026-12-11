@@ -1,6 +1,6 @@
 # Voice API Tester
 
-A SwiftUI app demonstrating the [xAI Voice API](https://docs.x.ai/docs/guides/tts) — text-to-speech, streaming TTS, and real-time voice agents on iOS and macOS.
+A SwiftUI app demonstrating the [xAI Voice API](https://docs.x.ai/developers/model-capabilities/audio/voice) — text-to-speech, streaming TTS, and real-time voice agents on iOS and macOS.
 
 ## Getting Started
 

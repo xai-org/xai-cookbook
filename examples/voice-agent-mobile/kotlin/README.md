@@ -1,6 +1,6 @@
 # xAI Voice API Android Example
 
-An Android example app demonstrating the [xAI Realtime Voice API](https://docs.x.ai/docs/guides/realtime-voice-overview). Supports voice conversations and text messaging with Grok.
+An Android example app demonstrating the [xAI Realtime Voice API](https://docs.x.ai/developers/model-capabilities/audio/voice-agent). Supports voice conversations and text messaging with Grok.
 
 See the [xAI Voice Agent API docs](https://docs.x.ai/developers/model-capabilities/audio/voice-agent) for API reference.
 
