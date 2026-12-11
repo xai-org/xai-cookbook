@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 import { filmVideo } from "./takes.ts";
 
-const client = new SpaceXAI({ maxRetries: 5 });
+const client = new Grok({ maxRetries: 5 });
 const run = promisify(execFile);
 // Chrome takes the screenshots, in headless mode, from wherever it's installed.
 const CHROMES = [

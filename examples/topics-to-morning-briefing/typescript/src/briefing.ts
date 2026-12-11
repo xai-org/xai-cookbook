@@ -1,10 +1,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { type ServerToolCall, SpaceXAI, stripInvalidSpeechTags } from "@xai-official/sdk";
-import { webSearch, xSearch } from "@xai-official/sdk/tools";
+import { Grok, type ServerToolCall, stripInvalidSpeechTags } from "@grok/sdk";
+import { webSearch, xSearch } from "@grok/sdk/tools";
 import { type Memory, type Remembered, type Window, isoDate, lastCovered, loadMemory, nextStoryId, recall, remember, searchWindow } from "./memory.ts";
 
 // A search that fails before Grok starts answering is safe to send again, since nothing has streamed yet.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 
 export const DEFAULT_MAX_COST = 1;
 const VOICE = "eve";

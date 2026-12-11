@@ -1,10 +1,10 @@
 import { writeFile } from "node:fs/promises";
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 
 // Writes sample-reviews.csv: about 1,000 made-up app store reviews of a budgeting app over 12 weeks. The script
 // decides what each review is about, how many there are each week, and their ratings, so the themes and trends
 // are known. Grok writes the text.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 
 const APP = "Pennywell, a budgeting app that connects to your bank accounts";
 const FIRST_MONDAY = Date.parse("2026-07-13");

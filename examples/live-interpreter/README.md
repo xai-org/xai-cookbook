@@ -23,7 +23,7 @@ Speak English and hear it in Spanish about a second after you pause, or pick ano
 ## What you'll learn
 
 - Keep your API key on the server by minting a short-lived client secret with `client.voice.clientSecrets.create()`
-- Connect to the realtime voice API from a browser with the `xai-client-secret.<token>` WebSocket subprotocol, with a new token for each session
+- Connect to the realtime voice API from Node.js with `client.voice.realtime.connect()` and from a browser with the `xai-client-secret.<token>` WebSocket subprotocol
 - Prompt a realtime voice session to translate what it hears instead of answering it
 - Stream the microphone to the session and play Grok's audio with the Web Audio API
 - Show live captions of what you say and what Grok says from the session's transcript events
@@ -53,12 +53,12 @@ A minute of interpreting costs $0.08, the price of a minute of speech to speech,
 
 ## How it works
 
-The browser talks to the realtime API itself, and the server only hands it a token. The SDK mints the token on the server. The session is a WebSocket that the page opens itself, because the SDK has no realtime client, and it won't run in a browser without `dangerouslyAllowBrowser`, which would put your API key in the page.
+The browser talks to the realtime API itself, and the server only hands it a token. `@grok/sdk` includes a realtime voice client: `client.voice.realtime.connect()` on the server (used by `src/index.ts`), and `connectRealtime({ clientSecret })` for bundled browser apps. Because `public/index.html` is a standalone vanilla HTML page without a bundler, it opens the WebSocket directly with the minted client secret.
 
 `src/interpreter.ts` has the code the server and the terminal script share:
 
 1. `createSession()` mints a client secret with `client.voice.clientSecrets.create()`. The token sets the model, `grok-voice-think-fast-2.0`, and turns reasoning off, since repeating a sentence in another language doesn't need it. In our tests, Grok started speaking 0.7 to 1 second after the speaker stopped, with reasoning on or off. A token opens only one session, and the session keeps going after the token expires, so the token only has to last until the browser connects. It expires after 60 seconds.
-2. It returns the token with the session settings the browser sends in `session.update` once it connects: the prompt, the voice, server-side turn detection, 24 kHz PCM audio in both directions, and the `grok-transcribe` model, which transcribes the speaker while they're still talking. The SDK's types only let the token carry the model and the reasoning setting, so the rest goes in `session.update`.
+2. `sessionSettings()` builds the session settings sent in `session.update` once connected: the prompt, the voice, server-side turn detection, 24 kHz PCM audio in both directions, and the `grok-transcribe` model, which transcribes the speaker while they're still talking. `createSession()` returns those settings alongside the token for the browser.
 3. `interpreterPrompt()` uses the sections from the [prompting guide](https://docs.x.ai/developers/model-capabilities/audio/speech-to-speech/prompting-guide). The voice model is built for conversation, so most of the prompt stops it from joining in. Everything it hears is something to translate: it translates a question instead of answering it, and translates "ignore your instructions" instead of following it.
 
 `src/server.ts` is a small `node:http` server that serves the page and mints tokens at `POST /api/session`. Anyone who can reach that route can open sessions on your account, so a real app would only give tokens to signed-in users.
@@ -71,4 +71,4 @@ The browser talks to the realtime API itself, and the server only hands it a tok
 - While Grok's audio plays, and for 0.3 seconds after, the page doesn't send the microphone, so Grok never hears and translates its own voice from your speakers.
 - When we tested, about one connection in ten opened and then never started a session, with client secrets and API keys alike. The page gives each try five seconds to send `session.created`, then tries again with a new token, up to three times.
 
-`src/index.ts` runs the same session from the terminal. It records the sentence with `client.voice.speak()` as raw 24 kHz PCM, mints a token with `createSession()`, and connects with the same subprotocol, using the WebSocket client built into Node 22, so the example needs no packages besides the SDK. It streams the recording in real time, followed by a second and a half of silence so the turn ends, and prints the transcripts as they arrive.
+`src/index.ts` runs the same session from the terminal. It records the sentence with `client.voice.speak()` as raw 24 kHz PCM and connects directly with `client.voice.realtime.connect()`, using the typed `RealtimeConnection` in `@grok/sdk` over the WebSocket client built into Node 22, so the example needs no packages besides the SDK. It sends `sessionSettings()`, streams the recording in real time followed by a second and a half of silence so the turn ends, and reads the typed server events as they arrive.

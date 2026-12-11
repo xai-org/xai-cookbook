@@ -1,13 +1,13 @@
-import { type KnownRealtimeModelId, type KnownVoiceId, SpaceXAI } from "@xai-official/sdk";
+import { Grok, type KnownRealtimeModelId, type KnownVoiceId, type RealtimeSessionConfig } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
-const MODEL: KnownRealtimeModelId = "grok-voice-think-fast-2.0";
+export const MODEL: KnownRealtimeModelId = "grok-voice-think-fast-2.0";
 const VOICE: KnownVoiceId = "eve";
 
-// The SDK mints the token, but it has no realtime client and isn't meant to run in a browser, so the
-// session itself is a WebSocket that the page, or src/index.ts, opens to this URL.
-export const REALTIME_URL = "wss://api.x.ai/v1/realtime";
+// @grok/sdk provides client.voice.realtime.connect() on the server (used by src/index.ts) and
+// connectRealtime({ clientSecret }) for bundled browser apps. public/index.html is a standalone
+// vanilla HTML page without a bundler, so it connects directly with the minted client secret.
 export const SAMPLE_RATE = 24_000;
 export const PRICE_PER_MINUTE = 0.08;
 
@@ -30,7 +30,7 @@ export const LANGUAGES: Record<string, string> = {
   id: "Indonesian",
 };
 
-export type Session = { token: string; expiresAt: number; settings: object };
+export type Session = { token: string; expiresAt: number; settings: RealtimeSessionConfig };
 
 // Mints a token for one session, and returns it with the settings to send once the socket is open.
 export async function createSession(from: string, to: string): Promise<Session> {
@@ -44,7 +44,7 @@ export async function createSession(from: string, to: string): Promise<Session> 
   return { token: secret.value, expiresAt: secret.expires_at, settings: sessionSettings(from, to) };
 }
 
-function sessionSettings(from: string, to: string) {
+export function sessionSettings(from: string, to: string): RealtimeSessionConfig {
   return {
     instructions: interpreterPrompt(LANGUAGES[from], LANGUAGES[to]),
     voice: VOICE,

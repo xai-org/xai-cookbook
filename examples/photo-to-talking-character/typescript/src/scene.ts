@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { SpaceXAI, type VideoResponse, type Voice, stripInvalidSpeechTags } from "@xai-official/sdk";
+import { Grok, type VideoResponse, type Voice, stripInvalidSpeechTags } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 // The video model takes the text-to-speech voices by voice_id, except these two, which it answers
 // with "Unknown voice_id".

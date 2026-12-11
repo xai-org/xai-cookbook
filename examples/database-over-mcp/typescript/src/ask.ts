@@ -1,13 +1,13 @@
 import { fileURLToPath } from "node:url";
-import { SpaceXAI } from "@xai-official/sdk";
-import { mcp } from "@xai-official/sdk/tools";
+import { Grok } from "@grok/sdk";
+import { mcp } from "@grok/sdk/tools";
 import { makeStore } from "./make-store.ts";
 import { type McpServer, type ServerRequest, startMcpServer } from "./mcp-server.ts";
 import { openTunnel } from "./tunnel.ts";
 
 // A request turned away before Grok starts answering, for example by a rate limit, hasn't called the
 // MCP server yet, so it's safe to send again. It's retried up to five times.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 
 export const SAMPLE_QUESTION = "Which products sold best last month?";
 // The MCP server's tools that Grok may call. A tool the server adds later stays out until it's listed here.

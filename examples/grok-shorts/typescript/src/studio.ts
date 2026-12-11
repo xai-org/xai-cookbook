@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { promisify } from "node:util";
-import { PermissionDeniedError, SpaceXAI, stripInvalidSpeechTags } from "@xai-official/sdk";
+import { Grok, PermissionDeniedError, stripInvalidSpeechTags } from "@grok/sdk";
 import { listPresenters } from "./presenter.ts";
 
-const client = new SpaceXAI();
+const client = new Grok();
 const run = promisify(execFile);
 // The video model takes the text-to-speech voices by voice_id, except these two, which it answers with "Unknown voice_id".
 const NOT_FOR_VIDEO = ["aurora", "liora"];

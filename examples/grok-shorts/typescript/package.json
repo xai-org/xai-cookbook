@@ -12,8 +12,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@grok/sdk": "^0.2.14",
     "@napi-rs/canvas": "1.0.10",
-    "@xai-official/sdk": "0.2.3",
     "gsap": "3.15.0",
     "hyperframes": "0.8.190",
     "roughjs": "4.6.6"

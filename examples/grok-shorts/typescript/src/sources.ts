@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { SpaceXAI, type Tool } from "@xai-official/sdk";
-import { mcp } from "@xai-official/sdk/tools";
+import { Grok, type Tool } from "@grok/sdk";
+import { mcp } from "@grok/sdk/tools";
 
-const client = new SpaceXAI({ maxRetries: 2 });
+const client = new Grok({ maxRetries: 2 });
 
 // A remote MCP server Grok can read from while it researches a video, like Slack for a thread, GitHub for an issue, or
 // Notion for a doc. Grok calls it through the API itself, with `token` as its bearer token, and only `tools` if they're

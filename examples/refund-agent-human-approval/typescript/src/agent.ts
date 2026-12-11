@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { type InputItem, NotFoundError, type Tool, SpaceXAI, isFunctionCall, isMessage, toText } from "@xai-official/sdk";
+import { Grok, type InputItem, NotFoundError, type Tool, isFunctionCall, isMessage, toText } from "@grok/sdk";
 import { type RefundArgs, appendLog, checkRefundPolicy, findOrder, issueRefund, lookupOrder, readLog, refundProblem, sendEmail } from "./shop.ts";
 
 // A run makes a request for every tool call. One that fails before Grok starts answering, because of a
 // rate limit or a busy server, is safe to send again, so it's retried, up to five times.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 
 const STATE = "output/state.json";
 const AUDIT = "output/audit.log";

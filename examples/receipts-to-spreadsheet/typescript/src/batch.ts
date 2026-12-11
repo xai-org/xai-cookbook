@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { type BatchResult, SpaceXAI } from "@xai-official/sdk";
+import { type BatchResult, Grok } from "@grok/sdk";
 import { type Read, type ReceiptEvents, type Row, checkReceipt, compareReads, prepare, readRequest } from "./receipts.ts";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 // grok-4.7 doesn't take batch requests, so batch mode reads with grok-4.3, which does.
 export const BATCH_MODEL = "grok-4.3";

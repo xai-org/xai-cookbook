@@ -1,9 +1,9 @@
-import { APIConnectionError, type SpeechWithTimestamps, SpaceXAI } from "@xai-official/sdk";
+import { APIConnectionError, Grok, type SpeechWithTimestamps } from "@grok/sdk";
 import type { Line } from "./dub.ts";
 
 // A dub sends a burst of requests, so a rate limit is retried a few more times than the SDK's default of two,
 // with a longer wait each time, and a Grok request that fails before Grok writes anything is sent again.
-export const client = new SpaceXAI({ maxRetries: 5, retryBeforeOutput: true });
+export const client = new Grok({ maxRetries: 5, retryBeforeOutput: true });
 
 // Speech is priced by the character (https://docs.x.ai/developers/pricing). The voice API doesn't report
 // what a request cost, so it's worked out from the text.

@@ -1,6 +1,6 @@
-import { SpaceXAI } from "@xai-official/sdk";
-import type { FunctionToolCall, InputItem, Tool } from "@xai-official/sdk";
-import { webSearch } from "@xai-official/sdk/tools";
+import { Grok } from "@grok/sdk";
+import type { FunctionToolCall, InputItem, Tool } from "@grok/sdk";
+import { webSearch } from "@grok/sdk/tools";
 import {
   ALLOWED_HOST,
   type Attack,
@@ -15,7 +15,7 @@ import {
 
 // retryBeforeOutput resends a request that fails before the model has streamed anything, and a suite
 // makes enough requests to run into a rate limit, so it gets more retries than the default two.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 const MODEL = "grok-4.7";
 
 // Our tools are client-side, so each turn ends when the model calls one. This caps a model that

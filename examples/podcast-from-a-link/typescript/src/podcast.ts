@@ -1,8 +1,8 @@
 import { existsSync, openAsBlob } from "node:fs";
 import { basename } from "node:path";
-import { SpaceXAI, stripInvalidSpeechTags } from "@xai-official/sdk";
+import { Grok, stripInvalidSpeechTags } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 export const HOSTS = {
   host: { name: "Eve", voice: "eve" },

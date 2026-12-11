@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { SpaceXAI } from "@xai-official/sdk";
-import { xSearch } from "@xai-official/sdk/tools";
+import { Grok } from "@grok/sdk";
+import { xSearch } from "@grok/sdk/tools";
 
-const client = new SpaceXAI();
+const client = new Grok();
 // Personalities made in Personality Studio, one JSON file each.
 const DIR = "output/personalities";
 

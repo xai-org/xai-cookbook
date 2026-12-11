@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { SpaceXAI, stripInvalidSpeechTags } from "@xai-official/sdk";
+import { Grok, stripInvalidSpeechTags } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 export const VOICE = "eve";
 export const COST_PER_CHARACTER = 15 / 1_000_000;

@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
-import { SpaceXAI, type VideoGenerateParams, type VideoResponse } from "@xai-official/sdk";
+import { Grok, type VideoGenerateParams, type VideoResponse } from "@grok/sdk";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 export const SECONDS = 10;
 // Keyframes snap to a grid of thirds of a second, so every stage is placed on that grid.

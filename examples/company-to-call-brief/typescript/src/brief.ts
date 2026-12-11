@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
-import { type InputItem, type ModelResponse, type ServerToolCall, SpaceXAI } from "@xai-official/sdk";
-import { webSearch, xSearch } from "@xai-official/sdk/tools";
+import { Grok, type InputItem, type ModelResponse, type ServerToolCall } from "@grok/sdk";
+import { webSearch, xSearch } from "@grok/sdk/tools";
 import { CRM_TOOLS, type Lookup, SELLER, lookUp } from "./crm.ts";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 // max_turns caps the turns Grok takes with the searches in one request. A call to one of your functions ends
 // the request, and the next request counts from zero again, so MAX_REQUESTS is what caps a whole run.

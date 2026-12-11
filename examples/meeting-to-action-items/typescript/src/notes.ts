@@ -1,7 +1,7 @@
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 import type { Line } from "./transcribe.ts";
 
-const client = new SpaceXAI();
+const client = new Grok();
 
 export type Decision = { id: string; text: string; line: number };
 export type ActionItem = { id: string; task: string; owner: string; due: string; line: number };

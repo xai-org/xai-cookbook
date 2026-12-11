@@ -1,9 +1,9 @@
-import { type ServerToolCall, SpaceXAI } from "@xai-official/sdk";
-import { codeExecution } from "@xai-official/sdk/tools";
+import { Grok, type ServerToolCall } from "@grok/sdk";
+import { codeExecution } from "@grok/sdk/tools";
 
 // When the API is busy, a request sometimes fails before Grok starts, with a dropped connection or a 5xx.
 // retryBeforeOutput sends those again, which is safe because no code has run yet.
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 
 export const SAMPLE = new URL("../subscriptions.csv", import.meta.url);
 export const DEFAULT_QUESTION = "Which plan's churn got worse after the price change?";

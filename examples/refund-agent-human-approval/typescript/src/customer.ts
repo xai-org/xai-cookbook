@@ -1,7 +1,7 @@
-import { SpaceXAI } from "@xai-official/sdk";
+import { Grok } from "@grok/sdk";
 import { type AgentEvents, type Run, addReply, advance, getRun, markRun } from "./agent.ts";
 
-const client = new SpaceXAI({ retryBeforeOutput: true, maxRetries: 5 });
+const client = new Grok({ retryBeforeOutput: true, maxRetries: 5 });
 // A customer Grok plays writes at most this many replies, so a run can't argue forever.
 const MAX_REPLIES = 3;
 

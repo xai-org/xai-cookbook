@@ -11,7 +11,7 @@
     "typecheck": "tsc"
   },
   "dependencies": {
-    "@xai-official/sdk": "0.2.2",
+    "@grok/sdk": "^0.2.14",
     "zod": "^4.6.5"
   },
   "devDependencies": {

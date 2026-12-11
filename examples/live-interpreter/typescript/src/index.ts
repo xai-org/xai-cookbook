@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { SpaceXAI } from "@xai-official/sdk";
-import { LANGUAGES, PRICE_PER_MINUTE, REALTIME_URL, SAMPLE_RATE, createSession } from "./interpreter.ts";
+import { Grok, type RealtimeConnection } from "@grok/sdk";
+import { LANGUAGES, MODEL, PRICE_PER_MINUTE, SAMPLE_RATE, sessionSettings } from "./interpreter.ts";
 
 const TTS_PRICE_PER_CHARACTER = 15 / 1_000_000;
 
@@ -17,10 +17,12 @@ if (!(from in LANGUAGES) || !(to in LANGUAGES) || from === to) {
 }
 const text = positionals.join(" ") || "Hi! Could you tell me where the nearest train station is? I'm meeting a friend there at six.";
 
+const client = new Grok();
+
 // A session needs someone talking, so this records the text with text to speech, as raw PCM in the
 // session's format, to stand in for a microphone.
 console.log(`Recording "${text}" with text to speech`);
-const speech = await new SpaceXAI().voice.speak({
+const speech = await client.voice.speak({
   text,
   language: from,
   voice_id: "rex",
@@ -28,94 +30,87 @@ const speech = await new SpaceXAI().voice.speak({
 });
 const clip = await speech.bytes();
 
-const { socket, settings } = await connect();
-socket.send(JSON.stringify({ type: "session.update", session: settings }));
+const connection = await connect();
+connection.send({ type: "session.update", session: sessionSettings(from, to) });
 
 const translation: Uint8Array[] = [];
 let translated = "";
 let stoppedAt = 0;
 let firstAudioAt = 0;
-let done = false;
-const timeout = setTimeout(() => end("No translation came back within 30 seconds."), 30_000);
+let billedSeconds = 0;
+let streaming = false;
+let finished = false;
+let failure: string | undefined;
+let reported = false;
+const stopStreaming = new AbortController();
 
-socket.onmessage = ({ data }) => {
-  const event = JSON.parse(data);
-  switch (event.type) {
-    case "session.updated":
-      // The token's own settings arrive first, in an update without instructions.
-      if (event.session.instructions) streamClip();
-      break;
-    case "input_audio_buffer.speech_stopped":
-      stoppedAt = performance.now();
-      break;
-    case "conversation.item.input_audio_transcription.completed":
-      // grok-transcribe sends this for each partial transcript too, marked in_progress.
-      if (event.status === "completed") console.log(`${LANGUAGES[from]}: ${event.transcript}`);
-      break;
-    case "response.output_audio_transcript.delta":
-      if (!translated) process.stdout.write(`${LANGUAGES[to]}: `);
-      translated += event.delta;
-      process.stdout.write(event.delta);
-      break;
-    case "response.output_audio.delta":
-      firstAudioAt ||= performance.now();
-      translation.push(Buffer.from(event.delta, "base64"));
-      break;
-    case "response.done":
-      finish(event.usage?.billable_audio_seconds);
-      break;
-    case "error":
-      console.error(`\n${event.error.message}`);
-      break;
-  }
-};
-socket.onclose = () => end("The session closed before Grok said anything.");
+const timeout = setTimeout(() => {
+  failure = "No translation came back within 30 seconds.";
+  stopStreaming.abort();
+  connection.close();
+  // A connection that never started doesn't finish closing either, so don't let one keep the script running.
+  setTimeout(() => {
+    reportFailure(failure!);
+    process.exit(1);
+  }, 3000).unref();
+}, 30_000);
+timeout.unref();
 
-// Opens a session the way the page does. Browsers can't set headers on a WebSocket, so the token goes
-// in as a subprotocol. About one connection in ten opens and then never starts a session, so each try
-// gets five seconds, and a new token, since a token opens only one session.
-async function connect(): Promise<{ socket: WebSocket; settings: object }> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { token, settings } = await createSession(from, to);
-    const socket = new WebSocket(REALTIME_URL, [`xai-client-secret.${token}`]);
-    const started = await new Promise<boolean>((resolve) => {
-      const timer = setTimeout(() => resolve(false), 5000);
-      socket.onmessage = ({ data }) => {
-        if (JSON.parse(data).type !== "session.created") return;
-        clearTimeout(timer);
-        resolve(true);
-      };
-      socket.onclose = () => {
-        clearTimeout(timer);
-        resolve(false);
-      };
-    });
-    if (started) {
-      console.log(`Connected to ${REALTIME_URL} with a new token\n`);
-      return { socket, settings };
+try {
+  for await (const event of connection) {
+    switch (event.type) {
+      case "session.updated":
+        // Wait until our settings with instructions are applied before sending audio.
+        if (event.session.instructions && !streaming) {
+          streaming = true;
+          void streamClip(connection, stopStreaming.signal);
+        }
+        break;
+      case "input_audio_buffer.speech_stopped":
+        stoppedAt = performance.now();
+        break;
+      case "conversation.item.input_audio_transcription.completed":
+        // grok-transcribe may send partial transcripts marked in_progress alongside completed ones.
+        if (!("status" in event) || event.status === "completed") {
+          console.log(`${LANGUAGES[from]}: ${event.transcript}`);
+        }
+        break;
+      case "response.output_audio_transcript.delta":
+        if (!translated) process.stdout.write(`${LANGUAGES[to]}: `);
+        translated += event.delta;
+        process.stdout.write(event.delta);
+        break;
+      case "response.output_audio.delta":
+        firstAudioAt ||= performance.now();
+        translation.push(Buffer.from(event.delta, "base64"));
+        break;
+      case "response.done":
+        finished = true;
+        billedSeconds = event.usage?.billable_audio_seconds ?? 0;
+        break;
+      case "error":
+        console.error(`\n${event.error.message}`);
+        break;
+      default:
+        break;
     }
-    socket.onmessage = socket.onclose = null;
-    socket.close();
-    console.log("The session didn't start, so trying again with a new token");
+    if (finished) break;
   }
-  console.error("Couldn't start a session in three tries.");
-  process.exit(1);
+} catch (error) {
+  failure ??= error instanceof Error ? error.message : String(error);
+} finally {
+  clearTimeout(timeout);
+  stopStreaming.abort();
+  connection.close();
 }
 
-// Sends the clip the way a microphone would, 100 ms at a time in real time, then a second and a half
-// of silence so server VAD can tell the speaker has stopped.
-async function streamClip(): Promise<void> {
-  const chunk = (SAMPLE_RATE / 10) * 2;
-  const audio = Buffer.concat([clip, Buffer.alloc(chunk * 15)]);
-  for (let offset = 0; offset < audio.length && socket.readyState === WebSocket.OPEN; offset += chunk) {
-    socket.send(JSON.stringify({ type: "input_audio_buffer.append", audio: audio.subarray(offset, offset + chunk).toString("base64") }));
-    await sleep(100);
-  }
-}
-
-async function finish(billedSeconds = 0): Promise<void> {
-  if (!translation.length || !translated) return end("Grok's turn ended without speech.");
-  end();
+if (failure) {
+  reportFailure(failure);
+} else if (!finished) {
+  reportFailure("The session closed before Grok said anything.");
+} else if (!translation.length || !translated) {
+  reportFailure("Grok's turn ended without speech.");
+} else {
   await mkdir("output", { recursive: true });
   await writeFile("output/original.wav", wav(clip));
   await writeFile("output/translation.wav", wav(Buffer.concat(translation)));
@@ -125,17 +120,67 @@ async function finish(billedSeconds = 0): Promise<void> {
   console.log(`Cost: $${((billedSeconds / 60) * PRICE_PER_MINUTE).toFixed(3)} for ${billedSeconds} seconds of speech to speech, and $${(text.length * TTS_PRICE_PER_CHARACTER).toFixed(4)} for the text to speech.`);
 }
 
-function end(failure?: string): void {
-  if (done) return;
-  done = true;
-  clearTimeout(timeout);
-  socket.close();
-  if (failure) {
-    console.error(`\n${failure}`);
-    process.exitCode = 1;
+// Don't let a stalled close handshake keep the script running after the session is done.
+setTimeout(() => process.exit(), 3000).unref();
+
+// Opens a server-side realtime session with @grok/sdk. About one connection in ten opens and then
+// never starts a session, so each try gets five seconds for session.created.
+async function connect(): Promise<RealtimeConnection> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const connection = await client.voice.realtime.connect({
+      model: MODEL,
+      reasoning: { effort: "none" },
+      timeout: 5_000,
+    });
+    const started = await waitForSessionCreated(connection, 5_000);
+    if (started) {
+      console.log(`Connected to ${connection.url}\n`);
+      return connection;
+    }
+    connection.close();
+    console.log("The session didn't start, so trying again");
   }
-  // A connection that never started doesn't finish closing either, so don't let one keep the script running.
-  setTimeout(() => process.exit(), 3000).unref();
+  console.error("Couldn't start a session in three tries.");
+  process.exit(1);
+}
+
+function waitForSessionCreated(connection: RealtimeConnection, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      offCreated();
+      offError();
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), ms);
+    const offCreated = connection.on("session.created", () => finish(true));
+    const offError = connection.onError(() => finish(false));
+    void connection.closed.then(() => finish(false));
+  });
+}
+
+// Sends the clip the way a microphone would, 100 ms at a time in real time, then a second and a half
+// of silence so server VAD can tell the speaker has stopped.
+async function streamClip(connection: RealtimeConnection, signal: AbortSignal): Promise<void> {
+  const chunk = (SAMPLE_RATE / 10) * 2;
+  const audio = Buffer.concat([clip, Buffer.alloc(chunk * 15)]);
+  for (let offset = 0; offset < audio.length && connection.isOpen && !signal.aborted; offset += chunk) {
+    connection.send({
+      type: "input_audio_buffer.append",
+      audio: audio.subarray(offset, offset + chunk).toString("base64"),
+    });
+    await sleep(100, undefined, { signal }).catch(() => {});
+  }
+}
+
+function reportFailure(message: string): void {
+  if (reported) return;
+  reported = true;
+  console.error(`\n${message}`);
+  process.exitCode = 1;
 }
 
 // The session sends raw 16-bit mono PCM. This header in front of it makes a WAV file that any player opens.
