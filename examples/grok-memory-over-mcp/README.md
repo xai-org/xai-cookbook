@@ -9,6 +9,7 @@ capabilities: [mcp, chat, streaming, reasoning]
 models: [grok-4.7]
 env: [XAI_API_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY]
 icon: person
+video: https://media.x.ai/v1/docs/01-memory-over-mcp-7e18642b.mp4
 authors: [Nick Littman]
 date: 2026-10-16
 ---

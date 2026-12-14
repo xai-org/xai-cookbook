@@ -175,6 +175,7 @@
 - title: Long-Term Memory over MCP
   seo_title: 'Long-Term Memory per User: Remote MCP Server with the Grok API'
   path: examples/grok-memory-over-mcp/README.md
+  video: https://media.x.ai/v1/docs/01-memory-over-mcp-7e18642b.mp4
   icon: person
   description: Give Grok a long-term memory for each user through a remote MCP server on Supabase, where Postgres row-level security keeps every user's memories private.
   date: 2026-10-16
