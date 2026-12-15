@@ -1,0 +1,921 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Diff to PR Review</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --card: #f9f8f6;
+    --secondary: #f2f1ef;
+    --secondary-hover: #e9e8e5;
+    --line: rgb(10 10 10 / 0.08);
+    --border: rgb(10 10 10 / 0.14);
+    --fg: #0a0a0a;
+    --muted: rgb(10 10 10 / 0.60);
+    --faint: rgb(10 10 10 / 0.38);
+    --accent: #ff6308;
+    --good: #15803d;
+    --good-bright: #16a34a;
+    --good-soft: rgb(22 163 74 / 0.10);
+    --crit: #b91c1c;
+    --crit-soft: rgb(185 28 28 / 0.10);
+    --high: #c2410c;
+    --high-soft: rgb(194 65 12 / 0.10);
+    --med: #a16207;
+    --med-soft: rgb(180 83 9 / 0.10);
+    --low: #2563eb;
+    --low-soft: rgb(37 99 235 / 0.10);
+    --diff-add-bg: #eefaf1;
+    --diff-add-gutter: #daf3e0;
+    --diff-del-bg: #fef1f0;
+    --diff-del-gutter: #fcddda;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", sans-serif;
+    --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--fg); font: 13.5px/20px var(--sans); -webkit-font-smoothing: antialiased; font-feature-settings: "cv02", "cv03", "cv04", "cv11"; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+  a { color: inherit; text-decoration: none; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  @keyframes flash { from { background: rgb(255 99 8 / 0.22); } }
+
+  .site { display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 20px; background: var(--bg); }
+  .brand-group { display: flex; align-items: center; gap: 12px; flex: none; }
+  .logo { display: inline-flex; align-items: center; color: var(--fg); margin-right: 2px; }
+  .logo svg { display: block; width: 52px; height: 20px; fill: currentColor; stroke: none; }
+  .crumbs { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+  .crumbs .sep { color: var(--faint); }
+  .crumbs h1 { margin: 0; font-size: 13.5px; font-weight: 500; color: var(--fg); letter-spacing: -0.005em; }
+
+  .sample-track { display: inline-flex; align-items: center; gap: 2px; margin: 0 auto; padding: 3px; border-radius: 9999px; background: var(--secondary); }
+  .sample-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 9999px; font-size: 12.5px; font-weight: 500; color: var(--muted); white-space: nowrap; transition: background-color 0.15s, color 0.15s; }
+  .sample-pill:hover { color: var(--fg); }
+  .sample-pill.active { background: var(--bg); color: var(--fg); box-shadow: 0 1px 2px rgb(10 10 10 / 0.07), inset 0 0 0 1px rgb(10 10 10 / 0.05); }
+  .sample-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--crit); }
+  .sample-pill .dot.approve { background: var(--good-bright); }
+  .sample-pill svg { width: 12px; height: 12px; color: var(--muted); }
+  .track-divider { width: 1px; height: 14px; margin: 0 3px; background: var(--border); }
+
+  .top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .demo-pill { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 9999px; background: var(--secondary); color: var(--muted); font-size: 12px; font-weight: 500; user-select: none; cursor: pointer; }
+  .demo-pill input { margin: 0; accent-color: var(--fg); cursor: pointer; }
+  .demo-pill.on { background: var(--card); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); }
+  .model-select { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 0 12px; border-radius: 9999px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); font-size: 12.5px; font-weight: 500; color: var(--fg); white-space: nowrap; }
+  .model-select select { appearance: none; border: 0; background: none; font: 400 12.5px var(--sans); color: var(--muted); padding: 0 14px 0 2px; cursor: pointer; outline: none; }
+  .model-select svg { position: absolute; right: 9px; width: 12px; height: 12px; color: var(--faint); pointer-events: none; }
+  .pill-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 15px; border-radius: 9999px; background: var(--fg); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+  .pill-primary:hover { background: #202329; }
+  .pill-primary svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
+  .pill-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 9999px; background: var(--secondary); color: var(--fg); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pill-secondary:hover { background: var(--secondary-hover); }
+  .pill-secondary svg { width: 12px; height: 12px; color: var(--muted); }
+
+  .surface { height: calc(100vh - 68px); margin: 0 12px 12px; padding: 8px; border-radius: 20px; background: var(--card); display: grid; grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); gap: 8px; }
+  .panel { min-width: 0; min-height: 0; border-radius: 16px; background: var(--bg); box-shadow: inset 0 0 0 1px rgb(10 10 10 / 0.045); display: flex; flex-direction: column; overflow: hidden; }
+  .left-col { display: grid; grid-template-rows: minmax(0, 70fr) minmax(0, 30fr); gap: 8px; min-width: 0; min-height: 0; }
+
+  .panel-head { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .file-tabs { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; }
+  .file-title { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--mono); color: var(--fg); letter-spacing: -0.01em; padding: 4px 7px; border-radius: 7px; white-space: nowrap; }
+  .file-title.clickable:hover { background: var(--secondary); }
+  .file-title.active-file { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .file-title svg { width: 13px; height: 13px; color: var(--faint); }
+  .stat-pill { display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 8px; border-radius: 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font: 500 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; flex: none; }
+  .stat-pill .add { color: var(--good); }
+  .stat-pill .del { color: var(--crit); }
+  .head-meta { font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .head-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+  .marker-legend { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 9999px; background: var(--crit-soft); color: var(--crit); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .marker-legend i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  .paste-box { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+  .paste-box textarea { flex: 1; width: 100%; resize: none; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--fg); font: 11.5px/17px var(--mono); outline: none; }
+  .paste-box textarea:focus { border-color: var(--fg); background: var(--bg); }
+  .paste-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+
+  .diff-wrap { flex: 1; min-height: 0; overflow: auto; background: var(--bg); padding-bottom: 4px; }
+  table.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font: 11px/15px var(--mono); font-variant-numeric: tabular-nums; }
+  .diff col.col-old { width: 32px; }
+  .diff col.col-new { width: 32px; }
+  .diff col.col-code { width: auto; }
+  .diff td { padding: 0; vertical-align: middle; }
+  .diff .no { padding: 0 6px 0 0; text-align: right; font-size: 10px; color: var(--faint); user-select: none; border-right: 1px solid rgb(10 10 10 / 0.045); }
+  .diff .no.new { border-right-color: var(--line); }
+  .diff .code-cell { padding: 0 10px 0 7px; }
+  .code-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
+  .code-text { white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .diff .sign { display: inline-block; width: 12px; color: var(--faint); user-select: none; font-weight: 500; }
+  .diff tr.blank td { height: 5px; line-height: 5px; font-size: 3px; }
+  .diff tr.hunk td { height: 19px; padding: 0 10px; background: var(--card); color: var(--faint); font-size: 10.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .diff tr.hunk:first-child td { border-top: 0; }
+  .diff tr.hunk .hunk-range { color: var(--muted); font-weight: 500; }
+  .diff tr.added { background: var(--diff-add-bg); }
+  .diff tr.added .no { background: var(--diff-add-gutter); color: rgb(21 128 61 / 0.68); }
+  .diff tr.added .sign { color: var(--good); }
+  .diff tr.removed { background: var(--diff-del-bg); }
+  .diff tr.removed .no { background: var(--diff-del-gutter); color: rgb(185 28 28 / 0.65); }
+  .diff tr.removed .sign { color: var(--crit); }
+  .diff tr.highlight { animation: flash 1.2s ease-out; }
+  .diff tr.flag-critical .no.old { box-shadow: inset 3px 0 0 var(--crit); }
+  .diff tr.flag-high .no.old { box-shadow: inset 3px 0 0 var(--high); }
+  .diff tr.flag-medium .no.old { box-shadow: inset 3px 0 0 var(--med); }
+  .diff tr.flag-low .no.old, .diff tr.flag-info .no.old { box-shadow: inset 3px 0 0 var(--low); }
+
+  .inline-marker { flex: none; display: inline-flex; align-items: center; height: 14px; padding: 0 5.5px; border-radius: 3.5px; font: 600 9.2px/1 var(--mono); letter-spacing: 0.03em; white-space: nowrap; }
+  .inline-marker.critical { background: var(--crit); color: #fff; }
+  .inline-marker.high { background: #fff3eb; color: var(--high); box-shadow: inset 0 0 0 1px rgb(194 65 12 / 0.28); }
+  .inline-marker.medium { background: #fef9eb; color: var(--med); box-shadow: inset 0 0 0 1px rgb(161 98 7 / 0.28); }
+  .inline-marker.low, .inline-marker.info { background: var(--low-soft); color: var(--low); }
+
+  .tk-kw { color: #cf222e; }
+  .tk-fn { color: #8250df; }
+  .tk-str { color: #0a3069; }
+  .tk-num { color: #0550ae; }
+  .tk-type { color: #953800; }
+  .tk-cm { color: #6e7781; }
+
+  .agent-head { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+  .status-dot.working { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  .status-dot.done { background: var(--good-bright); }
+  .status-dot.failed { background: var(--crit); }
+  .agent-title { font-size: 12.5px; font-weight: 500; color: var(--fg); }
+  .agent-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cost-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; flex: none; }
+  .cache-tag { display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 9999px; background: var(--good-soft); color: var(--good); font-size: 11px; font-weight: 600; }
+  .cache-tag.neutral { background: var(--secondary); color: var(--muted); }
+  .cost-chip .usd { font: 600 12px/1 var(--mono); color: var(--fg); }
+
+  .agent-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); overflow: hidden; }
+  .trace-col { padding: 9px 12px 9px 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; overflow: auto; min-width: 0; }
+  .trace-empty { margin: auto 0; font-size: 12px; color: var(--muted); }
+  .trace-row { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 22px; }
+  .turn-badge { flex: none; width: 23px; height: 18px; display: grid; place-items: center; border-radius: 5px; background: var(--secondary); font: 600 10px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .turn-badge.final { background: var(--fg); color: #fff; }
+  .chip-list { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; overflow: hidden; }
+  .tool-chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 5.5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font: 500 10px/1 var(--mono); color: var(--fg); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+  .tool-chip .arg { color: var(--muted); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+  .tool-chip.report { background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); max-width: none; }
+  .tool-chip.err { color: var(--crit); box-shadow: inset 0 0 0 1px rgb(185 28 28 / 0.25); }
+  .turn-calls { flex: none; margin-left: auto; font: 10px/1 var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
+
+  .cache-col { padding: 9px 14px 9px 13px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; background: linear-gradient(180deg, #fff 0%, #fcfbfa 100%); overflow: auto; }
+  .cache-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 5px; gap: 6px; }
+  .cache-header span:first-child { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .cache-header .peak { font: 500 10.5px/1 var(--mono); color: var(--fg); font-variant-numeric: tabular-nums; }
+  .cache-bars { display: grid; gap: 4.5px; }
+  .cbar-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 28px; align-items: center; gap: 7px; font: 10.2px/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .cbar-row .tn { color: var(--faint); }
+  .cbar-track { height: 5px; border-radius: 9999px; background: var(--secondary); overflow: hidden; }
+  .cbar-fill { display: block; height: 100%; border-radius: inherit; background: var(--fg); transition: width 0.35s; }
+  .cbar-row.peak-row .cbar-fill { background: var(--good-bright); }
+  .cbar-row .pct { text-align: right; color: var(--muted); }
+  .cbar-row.peak-row .pct { color: var(--good); font-weight: 600; }
+  .cache-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .kpi { display: flex; flex-direction: column; gap: 1px; }
+  .kpi strong { font: 600 13px/1.15 var(--sans); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: var(--fg); }
+  .kpi span { font-size: 10px; line-height: 1.2; color: var(--faint); white-space: nowrap; }
+
+  .report-head { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+  .report-head h2 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
+  .tabs { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding: 2px; border-radius: 9999px; background: var(--secondary); }
+  .tab { height: 24px; padding: 0 10px; border-radius: 9999px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .tab.active { background: var(--fg); color: #fff; }
+  .report-body { flex: 1; min-height: 0; padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+
+  .empty-state { margin: auto; max-width: 380px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .empty-state h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+  .empty-state p { margin: 0; font-size: 12.8px; line-height: 19px; color: var(--muted); }
+  .tool-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+  .stream-card { padding: 12px 14px; border-radius: 13px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .stream-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; }
+  .stream-thought { margin: 0; max-height: 220px; overflow: auto; font: 11.5px/17px var(--mono); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .verdict-card { flex: none; padding: 10px 13px; border-radius: 13px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; gap: 7px; }
+  .verdict-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .verdict-badge { display: inline-flex; align-items: center; gap: 5.5px; height: 23px; padding: 0 9.5px; border-radius: 9999px; background: var(--crit); color: #fff; font-size: 11.8px; font-weight: 600; white-space: nowrap; }
+  .verdict-badge.approve { background: var(--good); }
+  .verdict-badge.comment { background: var(--med); }
+  .verdict-badge svg { width: 11.5px; height: 11.5px; stroke-width: 2; }
+  .risk-badge { display: inline-flex; align-items: center; height: 23px; padding: 0 9px; border-radius: 9999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .risk-badge.high { background: var(--crit-soft); color: var(--crit); }
+  .risk-badge.medium { background: var(--med-soft); color: var(--med); }
+  .risk-badge.low { background: var(--good-soft); color: var(--good); }
+  .triage-tags { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .triage-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); font: 500 10.6px/1 var(--mono); color: var(--muted); }
+  .exec-summary { margin: 0; font-size: 12.2px; line-height: 17px; color: rgb(10 10 10 / 0.78); }
+  .exec-summary code, .finding-desc code, .compact-note code { font: 500 10.8px/1 var(--mono); padding: 0.5px 4px; border-radius: 4px; background: var(--secondary); color: var(--fg); }
+
+  .findings-bar { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 1px 2px 0; }
+  .findings-bar .title { font-size: 11px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--faint); }
+  .severity-tally { display: inline-flex; align-items: center; gap: 10px; font-size: 11.2px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .severity-tally span { display: inline-flex; align-items: center; gap: 4px; }
+  .severity-tally i { width: 6px; height: 6px; border-radius: 50%; }
+
+  .findings-list { display: flex; flex-direction: column; gap: 7px; }
+  .finding { border-radius: 12px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); padding: 9px 12px; display: flex; flex-direction: column; gap: 5.5px; cursor: pointer; }
+  .finding.sev-critical { box-shadow: inset 0 0 0 1px rgb(185 28 28 / 0.22), inset 3px 0 0 var(--crit); background: linear-gradient(180deg, rgb(254 242 242 / 0.42) 0%, #fff 42%); padding-left: 14px; }
+  .finding.sev-high { box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--high); padding-left: 14px; }
+  .finding.sev-medium { box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--med); padding-left: 14px; }
+  .finding.sev-low, .finding.sev-info { box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--low); padding-left: 14px; }
+  .finding-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .sev-pill { flex: none; display: inline-flex; align-items: center; height: 18px; padding: 0 6.5px; border-radius: 4.5px; font: 700 9.8px/1 var(--mono); letter-spacing: 0.03em; text-transform: uppercase; }
+  .sev-pill.critical { background: var(--crit); color: #fff; }
+  .sev-pill.high { background: var(--high-soft); color: var(--high); }
+  .sev-pill.medium { background: var(--med-soft); color: var(--med); }
+  .sev-pill.low, .sev-pill.info { background: var(--low-soft); color: var(--low); }
+  .finding-title { margin: 0; font-size: 12.5px; line-height: 16.5px; font-weight: 600; color: var(--fg); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .loc-chip { flex: none; margin-left: auto; height: 19px; padding: 0 6.5px; border-radius: 5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font: 500 10.6px/19px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .loc-chip:hover { color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); }
+  .finding-desc { margin: 0; font-size: 11.8px; line-height: 16px; color: var(--muted); }
+  .fix-box { border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .fix-bar { display: flex; align-items: center; justify-content: space-between; height: 18px; padding: 0 9px; border-bottom: 1px solid rgb(10 10 10 / 0.055); font-size: 9.8px; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase; color: var(--faint); }
+  .fix-bar span:last-child { font-family: var(--mono); font-weight: 500; text-transform: none; color: var(--good); }
+  pre.fix-code { margin: 0; padding: 5.5px 9px; font: 10.6px/14.5px var(--mono); color: var(--fg); white-space: pre-wrap; overflow-x: auto; }
+
+  .finding-compact { border-radius: 10.5px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--med); padding: 7px 11px 7px 13px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+  .finding-compact.sev-low, .finding-compact.sev-info { box-shadow: inset 0 0 0 1px var(--line), inset 3px 0 0 var(--low); }
+  .finding-compact .finding-title { font-size: 12px; font-weight: 550; }
+  .finding-compact .loc-chip { background: var(--bg); }
+  .compact-note { margin: 0; font-size: 11.2px; line-height: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .finding-compact.open .compact-note { white-space: normal; }
+  .raw-pre { flex: 1; margin: 0; padding: 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font: 11.5px/17px var(--mono); color: var(--fg); white-space: pre-wrap; overflow: auto; }
+
+  @media (max-width: 1100px) {
+    html, body { overflow: auto; }
+    .surface { height: auto; grid-template-columns: minmax(0, 1fr); }
+    .left-col { grid-template-rows: 460px 260px; }
+    .sample-track { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="brand-group">
+    <a class="logo" href="https://x.ai" target="_blank" rel="noopener" aria-label="SpaceXSI">
+      <svg viewBox="0 7.4 24 9.2" aria-hidden="true"><path d="M24 7.417C8.882 8.287 1.89 14.75.321 16.28L0 16.583h2.797C10.356 9.005 21.222 7.663 24 7.417zm-17.046 6.35c-.472.321-.945.68-1.398 1.02l2.457 1.796h2.778zM2.948 10.8H.189l3.25 2.381c.473-.321 1.02-.661 1.512-.945Z"/></svg>
+    </a>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <span>Cookbook</span><span class="sep">/</span><h1>Diff to PR Review</h1>
+    </nav>
+  </div>
+
+  <div class="sample-track" id="sample-track" role="tablist" aria-label="Sample diffs"></div>
+
+  <div class="top-actions">
+    <label class="demo-pill" id="demo-pill" title="Use offline fixture review when no XAI_API_KEY is configured">
+      <input type="checkbox" id="demo-toggle"> Demo
+    </label>
+    <div class="model-select">
+      <span id="model-name">grok-4.7</span>
+      <span>·</span>
+      <select id="effort" aria-label="Reasoning effort">
+        <option value="low">low</option>
+        <option value="medium" selected>medium</option>
+        <option value="high">high</option>
+        <option value="xhigh">xhigh</option>
+      </select>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg>
+    </div>
+    <button type="button" class="pill-primary" id="go">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/></svg>
+      <span>Review diff</span>
+    </button>
+  </div>
+</header>
+
+<main class="surface">
+  <div class="left-col">
+    <section class="panel" aria-label="Unified diff viewer">
+      <header class="panel-head">
+        <div class="file-tabs" id="file-tabs"></div>
+        <span class="stat-pill" id="diff-stat" hidden></span>
+        <span class="head-meta" id="diff-meta"></span>
+        <div class="head-right">
+          <span class="marker-legend" id="flagged-pill" hidden><i></i><span></span></span>
+        </div>
+      </header>
+      <div class="paste-box" id="paste-box" hidden>
+        <textarea id="diff-textarea" aria-label="Paste unified git diff" placeholder="Paste a unified git diff (diff --git ... or --- / +++)..."></textarea>
+        <div class="paste-actions">
+          <span id="paste-hint">Paste any unified git diff and click Apply or Review diff.</span>
+          <button type="button" class="pill-secondary" id="apply-paste">View formatted diff</button>
+        </div>
+      </div>
+      <div class="diff-wrap" id="diff-wrap"></div>
+    </section>
+
+    <section class="panel" aria-label="Agent investigation trace and cache telemetry">
+      <header class="agent-head">
+        <span class="status-dot" id="agent-dot" aria-hidden="true"></span>
+        <span class="agent-title">Agent Investigation</span>
+        <span class="agent-sub" id="agent-sub">Ready · 4 read-only repo tools</span>
+        <div class="cost-chip">
+          <span class="cache-tag neutral" id="cache-tag">idle</span>
+          <span class="usd" id="cost-usd">$0.0000</span>
+        </div>
+      </header>
+      <div class="agent-body">
+        <div class="trace-col" id="trace-col">
+          <div class="trace-empty">Click <strong>Review diff</strong> to stream Grok's read-only repo tool calls and prompt cache telemetry.</div>
+        </div>
+        <div class="cache-col">
+          <div>
+            <div class="cache-header">
+              <span>Cache hit rate</span>
+              <span class="peak" id="cache-peak">—</span>
+            </div>
+            <div class="cache-bars" id="cache-bars"></div>
+          </div>
+          <div class="cache-totals">
+            <div class="kpi"><strong id="kpi-cached">—</strong><span>cached input</span></div>
+            <div class="kpi"><strong id="kpi-turns">0 / 0</strong><span>turns / tools</span></div>
+            <div class="kpi"><strong id="kpi-cost">$0.0000</strong><span>total cost</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-label="Structured PR review report">
+    <header class="report-head">
+      <h2>Review &amp; Triage</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="findings">Findings</button>
+        <button type="button" class="tab" data-tab="markdown">Markdown</button>
+        <button type="button" class="tab" data-tab="json">JSON</button>
+      </div>
+      <button type="button" class="pill-secondary" id="copy-md" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.8A1.3 1.3 0 0 1 4.3 2.5h6.7"/></svg>
+        <span>Copy MD</span>
+      </button>
+    </header>
+    <div class="report-body" id="report-body"></div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const SAMPLE_LABELS = { "auth-token-bypass": "Auth bypass", "checkout-race-condition": "Checkout race", "cache-headers-cleanup": "Cache cleanup" };
+  const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+  const SEV_COLOR = { critical: "var(--crit)", high: "var(--high)", medium: "var(--med)", low: "var(--low)", info: "var(--low)" };
+
+  let setup = { samples: [], hasApiKey: false, model: "grok-4.7" };
+  let selectedSampleId = null;
+  let pasteMode = false;
+  let activeDiffText = "";
+  let parsedFiles = [];
+  let activeFileIdx = 0;
+  let activeTab = "findings";
+  let source = null;
+  let runState = null;
+
+  init();
+
+  async function init() {
+    setup = await (await fetch("/api/setup")).json();
+    $("model-name").textContent = setup.model || "grok-4.7";
+    $("demo-toggle").checked = !setup.hasApiKey;
+    syncDemoPill();
+    $("demo-toggle").onchange = syncDemoPill;
+
+    renderSampleTrack();
+    if (setup.samples[0]) selectSample(setup.samples[0].id);
+    if (new URLSearchParams(location.search).get("autorun") === "1") startRun();
+
+    $("go").onclick = () => (source ? stopRun() : startRun());
+    $("apply-paste").onclick = () => {
+      activeDiffText = $("diff-textarea").value;
+      parsedFiles = parseClientDiff(activeDiffText);
+      activeFileIdx = 0;
+      pasteMode = false;
+      renderSampleTrack();
+      renderDiffPane();
+    };
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+        renderReportPane();
+      };
+    });
+    $("copy-md").onclick = async () => {
+      if (!runState?.result?.markdown) return;
+      await navigator.clipboard.writeText(runState.result.markdown);
+      $("copy-md").querySelector("span").textContent = "Copied";
+      setTimeout(() => { $("copy-md").querySelector("span").textContent = "Copy MD"; }, 1200);
+    };
+  }
+
+  function syncDemoPill() {
+    $("demo-pill").classList.toggle("on", $("demo-toggle").checked);
+  }
+
+  function renderSampleTrack() {
+    const pills = setup.samples.map((s) => {
+      const active = !pasteMode && selectedSampleId === s.id;
+      const dot = active ? `<span class="dot ${s.expectedVerdict === "approve" ? "approve" : ""}" aria-hidden="true"></span>` : "";
+      const label = SAMPLE_LABELS[s.id] || s.title;
+      return `<button type="button" class="sample-pill ${active ? "active" : ""}" data-sample="${esc(s.id)}">${dot}${esc(label)}</button>`;
+    }).join("");
+    const pasteBtn = `<span class="track-divider" aria-hidden="true"></span><button type="button" class="sample-pill ${pasteMode ? "active" : ""}" id="paste-btn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5h5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M6.5 2h3v2.5h-3z"/></svg>Paste diff</button>`;
+    $("sample-track").innerHTML = pills + pasteBtn;
+    $("sample-track").querySelectorAll("[data-sample]").forEach((btn) => { btn.onclick = () => selectSample(btn.dataset.sample); });
+    $("paste-btn").onclick = () => {
+      pasteMode = true;
+      selectedSampleId = null;
+      $("diff-textarea").value = activeDiffText;
+      renderSampleTrack();
+      renderDiffPane();
+      $("diff-textarea").focus();
+    };
+  }
+
+  function selectSample(id) {
+    const sample = setup.samples.find((s) => s.id === id);
+    if (!sample) return;
+    if (source) stopRun();
+    selectedSampleId = sample.id;
+    pasteMode = false;
+    activeDiffText = sample.diff;
+    parsedFiles = parseClientDiff(activeDiffText);
+    activeFileIdx = 0;
+    runState = null;
+    renderSampleTrack();
+    renderDiffPane();
+    renderAgentPane();
+    renderReportPane();
+  }
+
+  async function startRun() {
+    if (pasteMode) {
+      activeDiffText = $("diff-textarea").value;
+      parsedFiles = parseClientDiff(activeDiffText);
+      activeFileIdx = 0;
+      pasteMode = false;
+      renderSampleTrack();
+    }
+    const diff = activeDiffText.trim();
+    if (!diff) return;
+
+    runState = { status: "working", demo: $("demo-toggle").checked, turns: [], currentTurn: 0, reasoning: "", totals: null, result: null, error: null };
+    setGoButton(true);
+    $("copy-md").hidden = true;
+    renderDiffPane();
+    renderAgentPane();
+    renderReportPane();
+
+    let runId;
+    try {
+      const res = await fetch("/api/runs", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ diff, sampleId: selectedSampleId, effort: $("effort").value, demo: $("demo-toggle").checked }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      runId = data.id;
+    } catch (err) {
+      runState.status = "failed";
+      runState.error = err.message;
+      setGoButton(false);
+      renderAgentPane();
+      renderReportPane();
+      return;
+    }
+
+    source = new EventSource(`/api/events?run=${encodeURIComponent(runId)}`);
+    source.addEventListener("start", (e) => {
+      const data = JSON.parse(e.data);
+      runState.demo = Boolean(data.demo);
+      renderAgentPane();
+    });
+    source.addEventListener("turn", (e) => {
+      const { turn } = JSON.parse(e.data);
+      runState.currentTurn = turn;
+      if (!runState.turns.find((t) => t.turn === turn)) runState.turns.push({ turn, calls: [], cachePct: null, inputTokens: 0, cachedTokens: 0 });
+      renderAgentPane();
+      renderReportPane();
+    });
+    source.addEventListener("reasoning", (e) => {
+      runState.reasoning += JSON.parse(e.data).text;
+      renderReportPane();
+    });
+    source.addEventListener("tool_call", (e) => {
+      const call = JSON.parse(e.data);
+      const t = ensureTurn(runState.currentTurn || 1);
+      t.calls.push({ id: call.id, name: call.name, arg: summarizeArg(call.name, call.args), ok: true });
+      renderAgentPane();
+    });
+    source.addEventListener("tool_result", (e) => {
+      const res = JSON.parse(e.data);
+      for (const t of runState.turns) {
+        const c = t.calls.find((x) => x.id === res.id);
+        if (c) c.ok = res.ok;
+      }
+      renderAgentPane();
+    });
+    source.addEventListener("usage", (e) => {
+      const { turn, totals } = JSON.parse(e.data);
+      const t = ensureTurn(turn.turn);
+      t.inputTokens = turn.inputTokens || 0;
+      t.cachedTokens = turn.cachedTokens || 0;
+      t.cachePct = typeof turn.cachePct === "number" ? turn.cachePct : (t.inputTokens ? Math.round((t.cachedTokens / t.inputTokens) * 100) : 0);
+      runState.totals = totals;
+      renderAgentPane();
+    });
+    source.addEventListener("done", (e) => {
+      const data = JSON.parse(e.data);
+      runState.status = "done";
+      runState.result = data;
+      runState.totals = data.totals;
+      closeStream();
+      $("copy-md").hidden = false;
+      renderDiffPane();
+      renderAgentPane();
+      renderReportPane();
+    });
+    source.addEventListener("failure", (e) => {
+      runState.status = "failed";
+      runState.error = JSON.parse(e.data).message;
+      closeStream();
+      renderAgentPane();
+      renderReportPane();
+    });
+    source.onerror = () => {
+      if (runState && runState.status === "working") {
+        runState.status = "failed";
+        runState.error = "Connection to review stream closed.";
+        closeStream();
+        renderAgentPane();
+        renderReportPane();
+      }
+    };
+  }
+
+  function stopRun() {
+    closeStream();
+    if (runState && runState.status === "working") {
+      runState.status = "stopped";
+      renderAgentPane();
+      renderReportPane();
+    }
+  }
+
+  function closeStream() {
+    if (source) { source.close(); source = null; }
+    setGoButton(false);
+  }
+
+  function setGoButton(running) {
+    $("go").innerHTML = running
+      ? `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg><span>Stop</span>`
+      : `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z"/></svg><span>Review diff</span>`;
+  }
+
+  function ensureTurn(num) {
+    let t = runState.turns.find((x) => x.turn === num);
+    if (!t) { t = { turn: num, calls: [], cachePct: null, inputTokens: 0, cachedTokens: 0 }; runState.turns.push(t); }
+    return t;
+  }
+
+  function renderDiffPane() {
+    $("paste-box").hidden = !pasteMode;
+    $("diff-wrap").hidden = pasteMode;
+    if (pasteMode) {
+      $("file-tabs").innerHTML = `<span class="file-title">Custom unified diff</span>`;
+      $("diff-stat").hidden = true;
+      $("diff-meta").textContent = "";
+      $("flagged-pill").hidden = true;
+      return;
+    }
+
+    const file = parsedFiles[activeFileIdx] || parsedFiles[0];
+    if (!file) {
+      $("file-tabs").innerHTML = `<span class="file-title">No diff loaded</span>`;
+      $("diff-stat").hidden = true;
+      $("diff-meta").textContent = "";
+      $("flagged-pill").hidden = true;
+      $("diff-wrap").innerHTML = `<div class="empty-state" style="padding:48px 20px"><p>Click <strong>Paste diff</strong> or select a sample above.</p></div>`;
+      return;
+    }
+
+    const findings = runState?.result?.report?.findings || [];
+    const byLine = new Map();
+    for (const f of findings) {
+      if (f.file === file.path && f.line > 0 && !byLine.has(f.line)) byLine.set(f.line, f);
+    }
+
+    $("file-tabs").innerHTML = parsedFiles.map((f, idx) =>
+      `<button type="button" class="file-title ${parsedFiles.length > 1 ? "clickable" : ""} ${idx === activeFileIdx && parsedFiles.length > 1 ? "active-file" : ""}" data-fidx="${idx}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.8h5l3 3v9.4H4z"/><path d="M9 1.8v3h3"/></svg>${esc(f.path)}</button>`
+    ).join("");
+    $("file-tabs").querySelectorAll("[data-fidx]").forEach((btn) => {
+      btn.onclick = () => { activeFileIdx = Number(btn.dataset.fidx); renderDiffPane(); };
+    });
+
+    $("diff-stat").hidden = false;
+    $("diff-stat").innerHTML = `<span class="add">+${file.added}</span><span class="del">−${file.removed}</span>`;
+    $("diff-meta").textContent = `${file.hunks.length} hunk${file.hunks.length === 1 ? "" : "s"} · ${inferLang(file.path)}`;
+
+    const totalFlagged = new Set(findings.filter((f) => f.line > 0).map((f) => `${f.file}:${f.line}`)).size;
+    $("flagged-pill").hidden = totalFlagged === 0;
+    if (totalFlagged) $("flagged-pill").querySelector("span").textContent = `${totalFlagged} line${totalFlagged === 1 ? "" : "s"} flagged`;
+
+    const rows = [];
+    for (const h of file.hunks) {
+      const m = h.header.match(/^(@@[^@]+@@)(.*)$/);
+      const hdr = m ? `<span class="hunk-range">${esc(m[1])}</span>${esc(m[2])}` : esc(h.header);
+      rows.push(`<tr class="hunk"><td colspan="3">${hdr}</td></tr>`);
+      for (const l of h.lines) {
+        if (l.kind === "context" && !l.content.trim()) {
+          rows.push(`<tr class="blank"><td class="no old"></td><td class="no new"></td><td class="code-cell"></td></tr>`);
+          continue;
+        }
+        const f = l.newLine ? byLine.get(l.newLine) : null;
+        const cls = [l.kind === "add" ? "added" : l.kind === "remove" ? "removed" : "", f ? `flag-${f.severity}` : ""].filter(Boolean).join(" ");
+        const sign = l.kind === "add" ? "+" : l.kind === "remove" ? "−" : " ";
+        const marker = f ? `<span class="inline-marker ${esc(f.severity)}">L${l.newLine} ${esc(f.severity.toUpperCase())}</span>` : "";
+        rows.push(`<tr class="${cls}" ${l.newLine ? `data-line="${l.newLine}"` : ""}><td class="no old">${l.oldLine ?? ""}</td><td class="no new">${l.newLine ?? ""}</td><td class="code-cell"><div class="code-line"><span class="code-text"><span class="sign">${sign}</span>${highlightCode(l.content)}</span>${marker}</div></td></tr>`);
+      }
+    }
+    $("diff-wrap").innerHTML = `<table class="diff"><colgroup><col class="col-old"><col class="col-new"><col class="col-code"></colgroup><tbody>${rows.join("")}</tbody></table>`;
+  }
+
+  function jumpToFinding(file, line) {
+    const idx = parsedFiles.findIndex((f) => f.path === file);
+    if (idx !== -1 && idx !== activeFileIdx) { activeFileIdx = idx; renderDiffPane(); }
+    if (line > 0) {
+      const row = $("diff-wrap").querySelector(`tr[data-line="${line}"]`);
+      if (row) {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        row.classList.remove("highlight");
+        void row.offsetWidth;
+        row.classList.add("highlight");
+      }
+    }
+  }
+
+  function renderAgentPane() {
+    const dot = $("agent-dot");
+    dot.className = `status-dot ${runState?.status || ""}`;
+    if (!runState) {
+      $("agent-sub").textContent = "Ready · 4 read-only repo tools";
+      $("cache-tag").className = "cache-tag neutral";
+      $("cache-tag").textContent = $("demo-toggle").checked ? "demo mode" : "ready";
+      $("cost-usd").textContent = "$0.0000";
+      $("trace-col").innerHTML = `<div class="trace-empty">Click <strong>Review diff</strong> to stream Grok's read-only repo tool calls and prompt cache telemetry.</div>`;
+      $("cache-bars").innerHTML = "";
+      $("cache-peak").textContent = "—";
+      $("kpi-cached").textContent = "—";
+      $("kpi-turns").textContent = "0 / 0";
+      $("kpi-cost").textContent = "$0.0000";
+      return;
+    }
+
+    const totalTools = runState.turns.reduce((n, t) => n + t.calls.length, 0);
+    const totalTurns = runState.totals?.turns || runState.turns.length;
+    $("agent-sub").textContent = runState.status === "working"
+      ? `Turn ${runState.currentTurn || 1} · ${totalTools} read-only tool call${totalTools === 1 ? "" : "s"}`
+      : `${totalTurns} turn${totalTurns === 1 ? "" : "s"} · ${totalTools} read-only tool call${totalTools === 1 ? "" : "s"}`;
+
+    const avgPct = runState.totals?.inputTokens ? Math.round((runState.totals.cachedTokens / runState.totals.inputTokens) * 100) : 0;
+    const peakPct = Math.max(0, ...runState.turns.map((t) => t.cachePct ?? 0));
+    const cost = (runState.totals?.costUsd ?? 0).toFixed(4);
+
+    if (runState.demo) {
+      $("cache-tag").className = "cache-tag neutral";
+      $("cache-tag").textContent = "demo fixture";
+      $("cache-peak").textContent = "offline";
+      $("kpi-cached").textContent = "demo";
+    } else if (runState.totals?.inputTokens) {
+      $("cache-tag").className = "cache-tag";
+      $("cache-tag").textContent = `${avgPct}% cached · peak ${peakPct}%`;
+      $("cache-peak").textContent = `${avgPct}% avg · ${peakPct}% peak`;
+      $("kpi-cached").textContent = `${avgPct}%`;
+    } else {
+      $("cache-tag").className = "cache-tag neutral";
+      $("cache-tag").textContent = runState.status === "working" ? "streaming" : runState.status;
+      $("cache-peak").textContent = "—";
+      $("kpi-cached").textContent = "—";
+    }
+    $("cost-usd").textContent = `$${cost}`;
+    $("kpi-turns").textContent = `${totalTurns} / ${totalTools}`;
+    $("kpi-cost").textContent = `$${cost}`;
+
+    const rows = runState.turns.map((t) => {
+      const isFinal = runState.result && t.turn === totalTurns && t.calls.length === 0;
+      const chips = isFinal
+        ? `<span class="tool-chip report">review_report <span class="arg">${esc(runState.result.report.verdict)} · ${runState.result.report.findings.length} finding${runState.result.report.findings.length === 1 ? "" : "s"} · ${esc(runState.result.report.risk_level)} risk</span></span>`
+        : t.calls.length
+          ? t.calls.slice(0, 2).map((c) => `<span class="tool-chip ${c.ok ? "" : "err"}">${esc(c.name)}${c.arg ? ` <span class="arg">${esc(c.arg)}</span>` : ""}</span>`).join("")
+          : `<span class="tool-chip"><span class="arg">reasoning...</span></span>`;
+      const countLabel = isFinal ? "final" : `${t.calls.length} call${t.calls.length === 1 ? "" : "s"}`;
+      return `<div class="trace-row"><span class="turn-badge ${isFinal ? "final" : ""}">T${t.turn}</span><div class="chip-list">${chips}</div><span class="turn-calls">${countLabel}</span></div>`;
+    });
+    $("trace-col").innerHTML = rows.join("") || `<div class="trace-empty">Connecting to stream...</div>`;
+
+    const barRows = runState.turns.map((t) => {
+      const pct = t.cachePct ?? 0;
+      const isPeak = !runState.demo && peakPct > 0 && pct === peakPct;
+      return `<div class="cbar-row ${isPeak ? "peak-row" : ""}"><span class="tn">T${t.turn}</span><span class="cbar-track"><i class="cbar-fill" style="width:${pct}%"></i></span><span class="pct">${pct}%</span></div>`;
+    });
+    $("cache-bars").innerHTML = barRows.join("");
+  }
+
+  function renderReportPane() {
+    const body = $("report-body");
+    if (!runState) {
+      const sample = setup.samples.find((s) => s.id === selectedSampleId);
+      body.innerHTML = `<div class="empty-state">
+        <h3>${esc(sample ? sample.title : "Ready to review")}</h3>
+        <p>${esc(sample ? sample.description : "Grok inspects your unified diff with path-jailed read-only repository tools and produces severity-ranked findings.")}</p>
+        <div class="tool-pills">
+          <span class="tool-chip">list_changed_files</span><span class="tool-chip">get_diff_hunk</span>
+          <span class="tool-chip">read_file_lines</span><span class="tool-chip">search_repo</span>
+        </div>
+      </div>`;
+      return;
+    }
+
+    if (runState.status === "failed") {
+      body.innerHTML = `<div class="verdict-card"><div class="verdict-top"><span class="verdict-badge">Error</span></div><p class="exec-summary">${esc(runState.error || "Review failed.")}</p></div>`;
+      return;
+    }
+
+    if (!runState.result) {
+      body.innerHTML = `<div class="stream-card">
+        <div class="stream-head"><span class="status-dot working"></span><span>${runState.status === "stopped" ? "Review stopped" : `Turn ${runState.currentTurn || 1} — Grok is analyzing the diff...`}</span></div>
+        <pre class="stream-thought">${esc(runState.reasoning || "Inspecting changed files and gathering surrounding code context...")}</pre>
+      </div>`;
+      const pre = body.querySelector(".stream-thought");
+      if (pre) pre.scrollTop = pre.scrollHeight;
+      return;
+    }
+
+    if (activeTab === "markdown") { body.innerHTML = `<pre class="raw-pre">${esc(runState.result.markdown)}</pre>`; return; }
+    if (activeTab === "json") { body.innerHTML = `<pre class="raw-pre">${esc(JSON.stringify(runState.result.report, null, 2))}</pre>`; return; }
+
+    const r = runState.result.report;
+    const verdictLabel = r.verdict === "approve" ? "Approve" : r.verdict === "request_changes" ? "Request Changes" : "Comment";
+    const verdictIcon = r.verdict === "approve"
+      ? `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.4 8.2 7.2 10l3.5-3.8"/></svg>`
+      : `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M5.8 5.8 10.2 10.2M10.2 5.8 5.8 10.2"/></svg>`;
+    const tags = (r.triage_labels || []).slice(0, 4).map((t) => `<span class="triage-tag">${esc(t)}</span>`).join("");
+
+    const counts = new Map();
+    for (const f of r.findings) counts.set(f.severity, (counts.get(f.severity) || 0) + 1);
+    const tally = ["critical", "high", "medium", "low", "info"]
+      .filter((s) => counts.has(s))
+      .map((s) => `<span><i style="background:${SEV_COLOR[s]}"></i>${counts.get(s)} ${s[0].toUpperCase() + s.slice(1)}</span>`)
+      .join("");
+
+    const expanded = [];
+    const compact = [];
+    r.findings.forEach((f, idx) => {
+      if ((f.severity === "critical" || f.severity === "high") || r.findings.length <= 3) expanded.push({ f, idx });
+      else compact.push({ f, idx });
+    });
+
+    const cardsHtml = expanded.map(({ f }) => {
+      const loc = f.line > 0 ? `${f.file}:${f.line}` : f.file;
+      const fixHtml = f.suggested_fix
+        ? `<div class="fix-box"><div class="fix-bar"><span>Suggested fix</span><span>${esc(f.category)}</span></div><pre class="fix-code">${formatFix(f.suggested_fix)}</pre></div>`
+        : "";
+      return `<article class="finding sev-${esc(f.severity)}" data-file="${esc(f.file)}" data-line="${f.line}">
+        <div class="finding-head">
+          <span class="sev-pill ${esc(f.severity)}">${esc(f.severity)}</span>
+          <h3 class="finding-title">${esc(f.title)}</h3>
+          <span class="loc-chip">${esc(loc)}</span>
+        </div>
+        <p class="finding-desc">${formatInlineCode(f.explanation)}</p>
+        ${fixHtml}
+      </article>`;
+    }).join("");
+
+    const compactHtml = compact.map(({ f }) => {
+      const loc = f.line > 0 ? `${f.file}:${f.line}` : f.file;
+      const fixHtml = f.suggested_fix ? `<div class="fix-box" hidden><div class="fix-bar"><span>Suggested fix</span><span>${esc(f.category)}</span></div><pre class="fix-code">${formatFix(f.suggested_fix)}</pre></div>` : "";
+      return `<article class="finding-compact sev-${esc(f.severity)}" data-file="${esc(f.file)}" data-line="${f.line}">
+        <div class="finding-head">
+          <span class="sev-pill ${esc(f.severity)}">${esc(f.severity)}</span>
+          <h3 class="finding-title">${esc(f.title)}</h3>
+          <span class="loc-chip">${esc(loc)}</span>
+        </div>
+        <p class="compact-note">${formatInlineCode(f.explanation)}</p>
+        ${fixHtml}
+      </article>`;
+    }).join("");
+
+    body.innerHTML = `
+      <section class="verdict-card">
+        <div class="verdict-top">
+          <span class="verdict-badge ${esc(r.verdict)}">${verdictIcon}${verdictLabel}</span>
+          <span class="risk-badge ${esc(r.risk_level)}">${esc(r.risk_level[0].toUpperCase() + r.risk_level.slice(1))} Risk</span>
+          <div class="triage-tags">${tags}</div>
+        </div>
+        <p class="exec-summary">${formatInlineCode(r.summary)}</p>
+      </section>
+      <div class="findings-bar">
+        <span class="title">${r.findings.length} Ranked Finding${r.findings.length === 1 ? "" : "s"}</span>
+        <div class="severity-tally">${tally}</div>
+      </div>
+      <div class="findings-list">
+        ${cardsHtml}${compactHtml || (!r.findings.length ? `<div class="empty-state"><p>No issues found in this diff.</p></div>` : "")}
+      </div>`;
+
+    body.querySelectorAll(".finding").forEach((el) => {
+      el.onclick = () => jumpToFinding(el.dataset.file, Number(el.dataset.line));
+    });
+    body.querySelectorAll(".finding-compact").forEach((el) => {
+      el.onclick = () => {
+        el.classList.toggle("open");
+        const box = el.querySelector(".fix-box");
+        if (box) box.hidden = !el.classList.contains("open");
+        jumpToFinding(el.dataset.file, Number(el.dataset.line));
+      };
+    });
+  }
+
+  function parseClientDiff(raw) {
+    const lines = String(raw || "").replace(/\r\n/g, "\n").split("\n");
+    const files = [];
+    let file = null, hunk = null, o = 0, n = 0;
+    const strip = (p) => p.replace(/^"|"$/g, "").replace(/^[ab]\//, "");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.startsWith("diff --git ")) {
+        const parts = line.slice(11).trim().split(/\s+/);
+        file = { path: strip(parts[1] || parts[0] || "patch"), added: 0, removed: 0, hunks: [] };
+        files.push(file); hunk = null; continue;
+      }
+      if (line.startsWith("--- ") && lines[i + 1]?.startsWith("+++ ") && (!file || file.hunks.length)) {
+        const next = lines[++i].slice(4).split("\t")[0].trim();
+        file = { path: strip(next === "/dev/null" ? line.slice(4).split("\t")[0].trim() : next), added: 0, removed: 0, hunks: [] };
+        files.push(file); hunk = null; continue;
+      }
+      if (!file) continue;
+      if (!hunk && line.startsWith("+++ ")) { const p = line.slice(4).split("\t")[0].trim(); if (p !== "/dev/null") file.path = strip(p); continue; }
+      const m = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+      if (m) { o = Number(m[1]); n = Number(m[2]); hunk = { header: line, lines: [] }; file.hunks.push(hunk); continue; }
+      if (!hunk || line.startsWith("\\")) continue;
+      if (line.startsWith("+")) { hunk.lines.push({ kind: "add", oldLine: null, newLine: n++, content: line.slice(1) }); file.added++; }
+      else if (line.startsWith("-")) { hunk.lines.push({ kind: "remove", oldLine: o++, newLine: null, content: line.slice(1) }); file.removed++; }
+      else if (line.startsWith(" ") || line === "") { hunk.lines.push({ kind: "context", oldLine: o++, newLine: n++, content: line.slice(1) }); }
+    }
+    return files;
+  }
+
+  function highlightCode(src) {
+    const tokens = [];
+    const re = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b(?:import|from|export|const|let|var|function|async|await|return|if|else|try|catch|throw|new|typeof|type|interface)\b|\b(?:Error|Buffer|Promise|Math|Date|string|number|boolean|undefined|null)\b|\b\d+(?:\.\d+)?\b|\b([a-zA-Z_$][\w$]*)(?=\s*\())/g;
+    let last = 0;
+    for (const m of String(src || "").matchAll(re)) {
+      if (m.index > last) tokens.push(esc(src.slice(last, m.index)));
+      const tok = m[0];
+      let cls = "tk-kw";
+      if (tok.startsWith("//")) cls = "tk-cm";
+      else if (tok[0] === '"' || tok[0] === "'" || tok[0] === "`") cls = "tk-str";
+      else if (/^\d/.test(tok) || tok === "null" || tok === "undefined") cls = "tk-num";
+      else if (/^(Error|Buffer|Promise|Math|Date|string|number|boolean)$/.test(tok)) cls = "tk-type";
+      else if (m[2]) cls = "tk-fn";
+      tokens.push(`<span class="${cls}">${esc(tok)}</span>`);
+      last = m.index + tok.length;
+    }
+    if (last < src.length) tokens.push(esc(src.slice(last)));
+    return tokens.join("");
+  }
+
+  function summarizeArg(name, args) {
+    if (!args) return "";
+    if (name === "get_diff_hunk") return args.path ? `${args.path}${args.hunk_index !== undefined ? ` #${args.hunk_index}` : ""}` : "";
+    if (name === "read_file_lines") return args.path || "";
+    if (name === "search_repo") return args.query || "";
+    return "";
+  }
+
+  function inferLang(path) {
+    const ext = String(path || "").split(".").pop().toLowerCase();
+    return { ts: "TypeScript", tsx: "TypeScript", js: "JavaScript", py: "Python", go: "Go", rs: "Rust", json: "JSON", md: "Markdown" }[ext] || "Diff";
+  }
+
+  function formatFix(text) {
+    const looksLikeProse = /^[A-Z][a-z]+\s+[a-z]+/.test(text.trim()) && !text.includes("\n");
+    return looksLikeProse ? esc(text) : highlightCode(text);
+  }
+
+  function formatInlineCode(text) {
+    return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
+  function esc(value) {
+    return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+</script>
+</body>
+</html>

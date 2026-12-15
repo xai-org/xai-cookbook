@@ -1,0 +1,110 @@
+[
+  {
+    "id": "auth-token-bypass",
+    "title": "Session middleware & login redirect refactor",
+    "description": "Introduces a fallback signing key, skips missing exp claims, drops constant-time HMAC checks, and allows protocol-relative redirects.",
+    "file": "auth-token-bypass.diff",
+    "expectedVerdict": "request_changes",
+    "demoReport": {
+      "verdict": "request_changes",
+      "risk_level": "high",
+      "summary": "This refactor introduces three security regressions in src/auth.ts: a hardcoded fallback signing secret, broken token expiration and non-constant-time signature verification, and an open redirect via protocol-relative paths. Block merge until fixed and tested.",
+      "triage_labels": ["security", "auth", "needs-security-review", "tests-missing"],
+      "findings": [
+        {
+          "file": "src/auth.ts",
+          "line": 16,
+          "severity": "critical",
+          "category": "security",
+          "title": "Hardcoded fallback signing secret enables session forgery",
+          "explanation": "When SESSION_SECRET is unset, verifySessionToken falls back to \"dev-fallback-key\", letting attackers forge valid admin tokens in misconfigured deployments.",
+          "suggested_fix": "if (!config.sessionSecret) {\n  throw new Error(\"SESSION_SECRET must be configured.\");\n}"
+        },
+        {
+          "file": "src/auth.ts",
+          "line": 19,
+          "severity": "high",
+          "category": "security",
+          "title": "Non-constant-time HMAC check and optional exp bypass",
+          "explanation": "Replacing timingSafeEqual with !== leaks timing signals, and `if (payload.exp && payload.exp < nowSec)` accepts tokens without an `exp` claim or with `exp: 0` indefinitely.",
+          "suggested_fix": "const expected = createHmac(\"sha256\", config.sessionSecret).update(encodedPayload).digest();\nconst actual = Buffer.from(signature, \"base64url\");\nif (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;\nif (typeof payload.exp !== \"number\" || payload.exp <= nowSec) return null;"
+        },
+        {
+          "file": "src/auth.ts",
+          "line": 39,
+          "severity": "high",
+          "category": "security",
+          "title": "Open redirect on protocol-relative URLs",
+          "explanation": "Checking only `nextUrl.startsWith(\"/\")` allows `//attacker.example/phish`, which browsers treat as an external redirect.",
+          "suggested_fix": "if (nextUrl.startsWith(\"/\") && !nextUrl.startsWith(\"//\") && !nextUrl.startsWith(\"/\\\\\")) {\n  return nextUrl;\n}"
+        }
+      ]
+    }
+  },
+  {
+    "id": "checkout-race-condition",
+    "title": "Promo discounts & stock reservation in checkout",
+    "description": "Adds stock checks and percentage discounts, but creates a TOCTOU race condition, floating-point cent drift, and swallowed payment failures.",
+    "file": "checkout-race-condition.diff",
+    "expectedVerdict": "request_changes",
+    "demoReport": {
+      "verdict": "request_changes",
+      "risk_level": "high",
+      "summary": "The checkout update introduces an async TOCTOU inventory race condition, swallows payment errors as successful pending orders, and converts integer cents through floating-point dollars.",
+      "triage_labels": ["bug", "concurrency", "payments", "tests-missing"],
+      "findings": [
+        {
+          "file": "src/orders.ts",
+          "line": 31,
+          "severity": "high",
+          "category": "bug",
+          "title": "TOCTOU inventory race condition allows overselling",
+          "explanation": "placeOrder reads available stock before awaiting payments.charge and later writes `available - req.quantity`. Concurrent checkouts overwrite each other and oversell stock.",
+          "suggested_fix": "const reserved = await store.reserveStockAtomically(req.sku, req.quantity, req.orderId);\nif (!reserved) return { ok: false, error: \"Insufficient inventory.\" };"
+        },
+        {
+          "file": "src/orders.ts",
+          "line": 50,
+          "severity": "high",
+          "category": "correctness",
+          "title": "Payment and persistence failures return ok: true",
+          "explanation": "The catch block suppresses exceptions from payments.charge, store.setStock, and store.saveOrder and returns `{ ok: true, status: \"pending\" }` without persisting the order.",
+          "suggested_fix": "} catch (error) {\n  await store.releaseReservation(req.sku, req.quantity, req.orderId);\n  return { ok: false, error: error instanceof Error ? error.message : \"Payment failed.\" };\n}"
+        },
+        {
+          "file": "src/orders.ts",
+          "line": 17,
+          "severity": "medium",
+          "category": "correctness",
+          "title": "Floating-point dollar conversion causes cent rounding drift",
+          "explanation": "Converting integer cents to floating-point dollars and flooring drops cents on binary float inaccuracies.",
+          "suggested_fix": "export function calculateTotalCents(unitPriceCents: number, quantity: number, discountPercent = 0): number {\n  if (discountPercent < 0 || discountPercent > 100) throw new RangeError(\"discountPercent must be 0..100\");\n  return Math.round((unitPriceCents * quantity * (100 - discountPercent)) / 100);\n}"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cache-headers-cleanup",
+    "title": "Shared Cache-Control header builder",
+    "description": "Extracts a tested Cache-Control formatter with low regression risk and one small input-validation edge case.",
+    "file": "cache-headers-cleanup.diff",
+    "expectedVerdict": "approve",
+    "demoReport": {
+      "verdict": "approve",
+      "risk_level": "low",
+      "summary": "Extracting buildCacheControl simplifies header generation and adds unit tests in test/cache.test.ts. Safe to merge, with one optional clamp for negative maxAgeSec values.",
+      "triage_labels": ["low-risk", "refactor", "tested"],
+      "findings": [
+        {
+          "file": "src/cache.ts",
+          "line": 10,
+          "severity": "low",
+          "category": "correctness",
+          "title": "Negative maxAgeSec emits an invalid max-age directive",
+          "explanation": "Passing a negative number emits `max-age=-1`, violating RFC 9111 delta-seconds rules. Clamp to 0.",
+          "suggested_fix": "directives.push(`max-age=${Math.max(0, Math.trunc(options.maxAgeSec))}`);"
+        }
+      ]
+    }
+  }
+]
