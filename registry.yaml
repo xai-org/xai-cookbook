@@ -139,6 +139,24 @@
   level: intermediate
   languages:
   - typescript
+- title: Diff to PR Review
+  seo_title: Autonomous PR Review & Triage Agent with the Grok API
+  path: examples/diff-to-pr-review/README.md
+  icon: code
+  description: Review pull request diffs with Grok and path-jailed read-only repository tools, returning severity-ranked inline findings, triage labels, and a merge verdict.
+  date: 2026-12-15
+  authors:
+  - SpaceXSI Cookbook Contributors
+  tags:
+  - function-calling
+  - structured-output
+  - streaming
+  - reasoning
+  - prompt-caching
+  type: app
+  level: intermediate
+  languages:
+  - typescript
 - title: Docs to Cited Answers
   seo_title: 'RAG with Citations: Answer from Your Documents with the Grok API'
   path: examples/docs-to-cited-answers/README.md

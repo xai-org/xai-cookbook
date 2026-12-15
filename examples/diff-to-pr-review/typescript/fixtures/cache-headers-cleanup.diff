@@ -1,0 +1,48 @@
+diff --git a/src/cache.ts b/src/cache.ts
+index 1122aa3..84fa0c9 100644
+--- a/src/cache.ts
++++ b/src/cache.ts
+@@ -1,6 +1,21 @@
+-export function publicCacheHeader(maxAgeSec: number): string {
+-  return `public, max-age=${maxAgeSec}`;
++export type CacheHeaderOptions = {
++  maxAgeSec: number;
++  staleWhileRevalidateSec?: number;
++  isPrivate?: boolean;
++  immutable?: boolean;
++};
++
++export function buildCacheControl(options: CacheHeaderOptions): string {
++  const directives: string[] = [options.isPrivate ? "private" : "public"];
++  directives.push(`max-age=${Math.trunc(options.maxAgeSec)}`);
++
++  if (options.staleWhileRevalidateSec !== undefined && options.staleWhileRevalidateSec > 0) {
++    directives.push(`stale-while-revalidate=${Math.trunc(options.staleWhileRevalidateSec)}`);
++  }
++
++  if (options.immutable) {
++    directives.push("immutable");
++  }
++
++  return directives.join(", ");
+ }
+diff --git a/test/cache.test.ts b/test/cache.test.ts
+new file mode 100644
+index 0000000..c5d9182
+--- /dev/null
++++ b/test/cache.test.ts
+@@ -0,0 +1,14 @@
++import assert from "node:assert/strict";
++import test from "node:test";
++import { buildCacheControl } from "../src/cache.ts";
++
++test("buildCacheControl formats public and private cache headers", () => {
++  assert.equal(
++    buildCacheControl({ maxAgeSec: 300, staleWhileRevalidateSec: 60 }),
++    "public, max-age=300, stale-while-revalidate=60",
++  );
++  assert.equal(
++    buildCacheControl({ maxAgeSec: 60, isPrivate: true, immutable: true }),
++    "private, max-age=60, immutable",
++  );
++});

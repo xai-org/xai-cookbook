@@ -1,0 +1,71 @@
+# Copy to .github/workflows/pr-review.yml and add XAI_API_KEY to repository secrets.
+name: Grok PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: grok-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REVIEWER_DIR: examples/diff-to-pr-review/typescript
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22.13"
+
+      - name: Install reviewer dependencies
+        working-directory: ${{ env.REVIEWER_DIR }}
+        run: npm ci
+
+      - name: Generate unified diff
+        run: git diff --no-color --no-ext-diff "${BASE_SHA}...${HEAD_SHA}" > "${RUNNER_TEMP}/pr.diff"
+
+      - name: Run Grok PR reviewer
+        working-directory: ${{ env.REVIEWER_DIR }}
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: |
+          npm run review -- "${RUNNER_TEMP}/pr.diff" \
+            --repo "${GITHUB_WORKSPACE}" \
+            --title "${PR_TITLE}" \
+            --effort medium \
+            --marker diff-to-pr-review \
+            --out "${RUNNER_TEMP}/review.md" \
+            > /dev/null
+
+      - name: Post or update PR comment
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        with:
+          script: |
+            const fs = require("node:fs");
+            const marker = "<!-- diff-to-pr-review -->";
+            const body = fs.readFileSync(`${process.env.RUNNER_TEMP}/review.md`, "utf8").trim();
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+            const existing = comments.find((c) => c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
