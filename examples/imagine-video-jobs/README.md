@@ -9,6 +9,7 @@ capabilities: [video-generation]
 models: [grok-imagine-video-1.5]
 env: [XAI_API_KEY]
 icon: clock
+video: https://media.x.ai/v1/docs/02-imagine-video-jobs-958e011a.mp4
 authors: [Nick Littman]
 date: 2026-10-16
 ---

@@ -541,6 +541,7 @@
 - title: Video Jobs That Survive a Closed Tab
   seo_title: Background Video Generation Queue with Grok Imagine and Postgres
   path: examples/imagine-video-jobs/README.md
+  video: https://media.x.ai/v1/docs/02-imagine-video-jobs-958e011a.mp4
   icon: clock
   description: Queue Grok Imagine videos in Postgres, render them with a scheduled worker, and watch them finish live, even after you close the tab.
   date: 2026-10-16
