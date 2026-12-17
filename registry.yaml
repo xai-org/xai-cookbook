@@ -157,6 +157,24 @@
   level: intermediate
   languages:
   - typescript
+- title: Long-Term Memory over MCP
+  seo_title: 'Long-Term Memory per User: Remote MCP Server with the Grok API'
+  path: examples/grok-memory-over-mcp/README.md
+  video: https://media.x.ai/v1/docs/01-memory-over-mcp-7e18642b.mp4
+  icon: person
+  description: Give Grok a long-term memory for each user through a remote MCP server on Supabase, where Postgres row-level security keeps every user's memories private.
+  date: 2026-10-16
+  authors:
+  - Nick Littman
+  tags:
+  - mcp
+  - chat
+  - streaming
+  - reasoning
+  type: app
+  level: intermediate
+  languages:
+  - typescript
 - title: Mobile Voice Apps
   seo_title: 'Mobile Voice Assistant: iOS and Android Apps with the Grok API'
   path: examples/voice-agent-mobile/README.md
@@ -501,6 +519,21 @@
   - streaming
   - reasoning
   - text-to-speech
+  type: app
+  level: advanced
+  languages:
+  - typescript
+- title: Video Jobs That Survive a Closed Tab
+  seo_title: Background Video Generation Queue with Grok Imagine and Postgres
+  path: examples/imagine-video-jobs/README.md
+  video: https://media.x.ai/v1/docs/02-imagine-video-jobs-958e011a.mp4
+  icon: clock
+  description: Queue Grok Imagine videos in Postgres, render them with a scheduled worker, and watch them finish live, even after you close the tab.
+  date: 2026-10-16
+  authors:
+  - Nick Littman
+  tags:
+  - video-generation
   type: app
   level: advanced
   languages:
