@@ -1,0 +1,28 @@
+Prompt to 3D Animation
+
+Third-party code, models, and media this example uses or ships.
+
+Runtime packages (installed by npm, not copied here)
+- @grok/sdk: Apache-2.0
+- three: MIT
+- @mediapipe/tasks-vision: Apache-2.0
+- playwright-core: Apache-2.0 (terminal mode and the tests only)
+
+Pose model (downloaded on first run, not copied here)
+- MediaPipe Pose Landmarker (heavy), pose_landmarker_heavy.task, float16 version 1, by Google: Apache-2.0.
+  https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy
+  Downloaded from https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task
+  and checked against SHA-256 64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b.
+
+Character
+- The mannequin (typescript/public/motion/mannequin.js) is built in code by this example. It has no
+  separate asset and is covered by the example's own license.
+
+Test fixtures (typescript/test/fixtures/)
+- jumping-jacks.mp4 and jumping-jacks-short.mp4 are cut, cropped, and re-encoded from
+  "Jumping jacks and burpees" by Taco fleur, CC BY-SA 4.0,
+  https://commons.wikimedia.org/wiki/File:Jumping_jacks_and_burpees.webm
+  The two clips are shared under the same license, CC BY-SA 4.0.
+  reference.jpg is the first frame of jumping-jacks.mp4, under the same license.
+- no-person.mp4 is cut and re-encoded from "Jumping jack slow motion" by Earthperp, CC0,
+  https://commons.wikimedia.org/wiki/File:Jumping_jack_slow_motion.webm

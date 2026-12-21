@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="api-token" content="">
+<title>Prompt to 3D Animation</title>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+<style>
+  /* The look the cookbook's pages share. */
+  :root {
+    --bg: #fff;
+    --card: #f9f8f6;
+    --secondary: #f2f1ef;
+    --secondary-hover: #e9e8e5;
+    --tint: rgb(10 10 10 / 0.04);
+    --line: rgb(10 10 10 / 0.08);
+    --border: rgb(10 10 10 / 0.15);
+    --fg: #0a0a0a;
+    --muted: rgb(10 10 10 / 0.64);
+    --faint: rgb(10 10 10 / 0.36);
+    --accent: #ff6308;
+    --accent-text: #b93d06;
+    --accent-soft: rgb(255 99 8 / 0.1);
+    --bad: #c8292f;
+    --bad-soft: rgb(229 72 77 / 0.1);
+    --good: #14803c;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/22px var(--sans); background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; }
+  button, select { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  @keyframes pulse { to { background-color: var(--secondary-hover); } }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .site { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 20px; background: rgb(255 255 255 / 0.9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); white-space: nowrap; }
+  .crumbs svg { width: 12px; height: 12px; color: var(--faint); }
+  .crumbs h1 { margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; line-height: inherit; font-weight: 500; color: var(--fg); }
+  .models { flex: none; margin-left: auto; height: 26px; padding: 0 10px; border-radius: 9999px; box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; font-weight: 500; line-height: 26px; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 18px; border-radius: 9999px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; }
+  .pill-sm { height: 32px; padding: 0 14px; font-size: 13px; }
+  .pill-primary { background: var(--fg); color: #fff; }
+  .pill-primary:hover { background: #202329; }
+  .pill-secondary { background: var(--secondary); color: var(--fg); }
+  .pill-secondary:hover { background: var(--secondary-hover); }
+  .pill:disabled, .pill[aria-disabled="true"] { opacity: 0.45; cursor: default; pointer-events: none; }
+  .pill svg { width: 14px; height: 14px; }
+  .field { min-width: 0; height: 40px; padding: 0 18px; border: 1px solid var(--border); border-radius: 9999px; background: var(--bg); color: var(--fg); font: inherit; }
+  .field:focus { border-color: var(--fg); outline: none; }
+  .field::placeholder { color: rgb(10 10 10 / 0.64); }
+  select.field { padding: 0 12px; }
+  .surface { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; height: calc(100vh - 72px); min-height: 620px; margin: 0 12px 12px; padding: 8px; border-radius: 20px; background: var(--card); }
+  .panel { min-width: 0; min-height: 0; border-radius: 16px; background: var(--bg); }
+  .label { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+
+  /* The notebook */
+  .notebook { display: flex; flex-direction: column; overflow: hidden; }
+  .ask { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .ask .row { display: flex; gap: 8px; }
+  .ask .row .field { flex: 1; }
+  #go.stop { background: var(--secondary); color: var(--fg); }
+  .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; }
+  .options label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+  .options .field { height: 34px; border-radius: 10px; padding: 0 10px; font-size: 13px; }
+  .options .wide { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .file { position: relative; }
+  .file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .file:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  .options .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg); }
+  details > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  #log { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 18px 20px 26px; overflow-y: auto; }
+  .start { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 100%; padding: 12px; text-align: center; }
+  .start h2 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 450; letter-spacing: -0.02em; }
+  .start p { max-width: 520px; margin: 0; font-size: 15px; line-height: 24px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .cell { flex: none; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); animation: appear 0.3s ease-out; }
+  .cell > header { display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: var(--card); }
+  .cell.running > header { animation: pulse 1s ease-in-out infinite alternate; }
+  .cell .n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+  .cell h3 { margin: 0; font-size: 13px; font-weight: 600; }
+  .cell .status { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cell.failed .status { color: var(--bad); }
+  .cell.done .status { color: var(--good); }
+  .cell .body { display: grid; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); font-size: 13px; line-height: 20px; }
+  .cell .body:empty { display: none; }
+  .thought { margin: 0; color: var(--muted); font-size: 12.5px; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+  .prompt { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--card); font: 12.5px/19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .poses { margin: 0; padding-left: 18px; color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--secondary); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.3s; }
+  .stats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .stat { display: inline-flex; align-items: baseline; gap: 6px; height: 28px; padding: 0 12px; border-radius: 9999px; background: var(--secondary); font: 12.5px/28px var(--sans); }
+  .stat b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .error { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); }
+  .sheet { width: 100%; border-radius: 8px; border: 1px solid var(--line); }
+  .parts { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content; align-items: center; gap: 6px 10px; }
+  .parts .meter { height: 6px; border-radius: 3px; background: var(--secondary); overflow: hidden; }
+  .parts .meter i { display: block; height: 100%; background: var(--fg); }
+  .parts small { color: var(--muted); }
+  .problems { margin: 0; padding-left: 18px; }
+  .problems b { color: var(--bad); font-weight: 600; }
+
+  /* The stage */
+  .stage { display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow-y: auto; }
+  .stage-head { display: flex; align-items: center; gap: 10px; }
+  .stage-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .cost { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .views { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .view { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--secondary); }
+  .view video, .view canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .view .tag { position: absolute; left: 8px; top: 8px; padding: 0 8px; border-radius: 9999px; background: rgb(255 255 255 / 0.9); font-size: 11.5px; font-weight: 500; line-height: 22px; }
+  .empty { display: grid; place-items: center; height: 100%; padding: 12px; color: var(--muted); font-size: 13px; text-align: center; }
+  .transport { display: flex; align-items: center; gap: 10px; }
+  .transport input[type="range"] { flex: 1; accent-color: var(--fg); }
+  .transport .time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 84px; text-align: right; }
+  .verdict { display: grid; gap: 8px; padding: 14px; border-radius: 12px; background: var(--card); }
+  .score { font-size: 28px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .score.pass { color: var(--good); }
+  .score.fail { color: var(--bad); }
+  .downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+  .note { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .cost-note { color: var(--muted); font-size: 12px; }
+  .more { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .more .chips { justify-content: flex-start; }
+
+  @media (max-width: 900px) {
+    .surface { grid-template-columns: 1fr; height: auto; min-height: 0; }
+    .notebook { max-height: none; }
+    #log { max-height: 70vh; }
+    .models { display: none; }
+  }
+  @media (max-width: 640px) {
+    .site { padding: 0 12px; }
+    .crumbs > span, .crumbs > svg { display: none; }
+    .surface { margin: 0 4px 8px; padding: 4px; }
+    .views { grid-template-columns: 1fr; }
+    .start h2 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<header class="site">
+  <nav class="crumbs" aria-label="Breadcrumb"><span>Cookbook</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg><h1>Prompt to 3D Animation</h1></nav>
+  <span class="models">grok-4.7 · grok-imagine-video-1.5 · MediaPipe Pose</span>
+</header>
+
+<main class="surface">
+  <section class="panel notebook" aria-label="Steps">
+    <form class="ask" id="form">
+      <div class="row">
+        <label class="sr-only" for="move">Move</label>
+        <input id="move" class="field" required maxlength="120" value="a victory dance" placeholder="Describe a move, like a zombie walk" autocomplete="off">
+        <button id="go" class="pill pill-primary" type="submit"><span>Animate</span></button>
+      </div>
+      <details id="more">
+        <summary>Options</summary>
+        <div class="options" style="margin-top: 10px">
+          <label>Style<input id="style" class="field" maxlength="120" placeholder="e.g. tired, exaggerated"></label>
+          <label>Length
+            <select id="seconds" class="field"><option value="">Grok picks</option><option>5</option><option>6</option><option>7</option><option>8</option></select>
+          </label>
+          <label>Filming
+            <select id="mode" class="field"><option value="text">Text to video</option><option value="reference">Draw a reference, then animate it</option></select>
+          </label>
+          <label>Video model
+            <select id="model" class="field"><option value="grok-imagine-video-1.5">grok-imagine-video-1.5</option><option value="grok-imagine-video-1.5-lite">grok-imagine-video-1.5-lite (cheaper)</option></select>
+          </label>
+          <label>Loop
+            <select id="loop" class="field"><option value="">As planned</option><option value="true">Make it loop</option><option value="false">Play once</option></select>
+          </label>
+          <label>Travel
+            <select id="travel" class="field"><option value="root">Root motion</option><option value="in-place">In place</option></select>
+          </label>
+          <div class="wide">
+            <span class="pill pill-secondary pill-sm file"><span id="character-label">Your character (GLB or VRM)</span><input id="character" type="file" accept=".glb,.vrm,model/gltf-binary" aria-label="Your own character, a GLB or VRM humanoid"></span>
+            <span class="pill pill-secondary pill-sm file"><span>Use your own video</span><input id="video" type="file" accept="video/mp4,video/webm,.mp4,.webm" aria-label="Capture your own video instead of filming one"></span>
+            <label class="check"><input id="auto-retry" type="checkbox"><span>Retry once if the check fails <span class="cost-note" id="retry-cost">(films a second video: up to $1.12 more)</span></span></label>
+          </div>
+        </div>
+      </details>
+    </form>
+    <div id="log" aria-live="polite">
+      <div class="start" id="start">
+        <h2>Type a move, get an animation</h2>
+        <p>Grok writes a video prompt made for motion capture, Grok Imagine films a person doing the move, pose estimation in this browser finds the skeleton in every frame, and the motion goes on a rigged character you can download as a GLB.</p>
+        <p class="note">One person's motion only: animals, vehicles and groups can't be captured. Each run is billed to your xAI key, about $0.76 to $1.20, or about $0.20 on the lite video model.</p>
+        <p class="label">Try one</p>
+        <div class="chips" id="chips">
+          <button type="button" class="pill pill-secondary pill-sm">jumping jacks</button>
+          <button type="button" class="pill pill-secondary pill-sm">a victory dance</button>
+          <button type="button" class="pill pill-secondary pill-sm">a zombie walk</button>
+          <button type="button" class="pill pill-secondary pill-sm">a jab-cross</button>
+          <button type="button" class="pill pill-secondary pill-sm">sit down on a chair</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel stage" aria-label="Result">
+    <div class="stage-head"><h2 id="title">Result</h2><span class="cost" id="cost" aria-live="polite">$0.00</span></div>
+    <div class="views">
+      <div class="view"><span class="tag">Video</span><video id="player" muted playsinline preload="auto" aria-label="The filmed clip"></video><div class="empty" id="video-empty">The clip shows here.</div></div>
+      <div class="view" id="three"><span class="tag">3D</span></div>
+    </div>
+    <div class="transport">
+      <button id="play" class="pill pill-secondary pill-sm" type="button" disabled aria-label="Play">Play</button>
+      <label class="sr-only" for="scrub">Time</label>
+      <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" disabled>
+      <span class="time" id="time">0.00 / 0.00 s</span>
+    </div>
+    <div class="verdict" id="verdict" hidden></div>
+    <div class="downloads" id="downloads" hidden>
+      <a class="pill pill-primary pill-sm" id="dl-glb" download>Download GLB</a>
+      <a class="pill pill-secondary pill-sm" id="dl-bvh" download>BVH</a>
+      <a class="pill pill-secondary pill-sm" id="dl-video" download>Video</a>
+      <a class="pill pill-secondary pill-sm" id="dl-report" download="report.json">Report</a>
+    </div>
+    <p class="note" id="saved" hidden></p>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

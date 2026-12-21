@@ -1,0 +1,18 @@
+{
+  // Type-checks the browser code, which is plain JavaScript with JSDoc types so it runs without a build.
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "skipLibCheck": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "paths": { "/vendor/mediapipe/vision_bundle.mjs": ["../node_modules/@mediapipe/tasks-vision/vision.d.ts"] }
+  },
+  "include": ["**/*.js"],
+  "exclude": ["capture/pose-worker.js"]
+}

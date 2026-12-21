@@ -263,6 +263,25 @@
   level: intermediate
   languages:
   - typescript
+- title: Prompt to 3D Animation
+  seo_title: 'AI Motion Capture: Text to 3D Animation with Grok Imagine'
+  path: examples/prompt-to-3d-animation/README.md
+  icon: person
+  description: Type a move, have Grok Imagine film a person doing it, find the pose in every frame in the browser, and download it on a rigged 3D character as a GLB.
+  date: 2026-12-18
+  authors:
+  - nirholas
+  tags:
+  - structured-output
+  - streaming
+  - reasoning
+  - video-generation
+  - image-generation
+  - image-understanding
+  type: app
+  level: intermediate
+  languages:
+  - typescript
 - title: Reasoning Effort Evals
   seo_title: 'LLM Evals: Find the Right Reasoning Effort with the Grok API'
   path: examples/reasoning-effort-evals/README.md
