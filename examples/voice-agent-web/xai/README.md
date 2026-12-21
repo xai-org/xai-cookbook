@@ -1,6 +1,6 @@
 # XAI Web Backends
 
-Two backend implementations for XAI's realtime voice API, both exposing the same REST and WebSocket API.
+Two backend implementations that mint ephemeral tokens for XAI's realtime voice API.
 
 ## Backends
 
@@ -8,7 +8,7 @@ Two backend implementations for XAI's realtime voice API, both exposing the same
 **Location**: `backend-python/`
 
 - **Framework**: FastAPI + uvicorn
-- **WebSocket**: websockets library
+- **HTTP client**: httpx
 - **Language**: Python 3.8+
 - **Start**: `./start.sh`
 
@@ -22,12 +22,9 @@ Two backend implementations for XAI's realtime voice API, both exposing the same
 
 ## Features (Both Backends)
 
-- REST API for session management
-- WebSocket proxy to XAI realtime voice API
-- Server-side VAD (Voice Activity Detection)
-- Bidirectional audio streaming
-- Session lifecycle management
+- `POST /session` to mint an ephemeral client secret
 - Health check endpoint
+- Voice and instruction defaults returned with the token
 - Real-time message logging
 
 ## Quick Start
@@ -56,9 +53,6 @@ Both backends use the same environment variables:
 # XAI API Key (required)
 XAI_API_KEY=your_xai_api_key_here
 
-# API Endpoint
-API_URL=wss://api.x.ai/v1/realtime
-
 # Server Port
 PORT=8000
 
@@ -75,13 +69,7 @@ Both backends implement the same API contract:
 
 - `GET /` - Service information
 - `GET /health` - Health check and status
-- `POST /sessions` - Create new session
-- `GET /sessions` - List active sessions
-- `DELETE /sessions/{id}` - Delete session
-
-### WebSocket Endpoint
-
-- `WS /ws/{session_id}` - Bidirectional audio streaming
+- `POST /session` - Mint an ephemeral client secret
 
 ## Testing
 
@@ -95,8 +83,7 @@ Expected response:
 {
   "status": "healthy",
   "provider": "XAI",
-  "timestamp": "2025-12-03T...",
-  "sessions_active": 0
+  "timestamp": "2025-12-03T..."
 }
 ```
 

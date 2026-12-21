@@ -1,7 +1,7 @@
 ---
 title: Web Voice Agent
 seo_title: "Web Voice Assistant: Browser Voice Agent with the Grok API"
-description: A React client with swappable Python and Node.js backends that talk to the Voice Agent API over WebSocket.
+description: A React client with swappable Python and Node.js backends that mint ephemeral tokens for the Voice Agent API.
 type: app
 level: intermediate
 languages: [typescript, python]
@@ -17,7 +17,7 @@ date: 2025-12-15
 
 # Web Voice Agent
 
-This example builds a voice agent that runs in the browser, with a React client and swappable Python and Node.js backends that talk to the Grok API's realtime voice. The frontend stays the same when you change the server behind it.
+This example builds a voice agent that runs in the browser, with a React client and swappable Python and Node.js backends that mint ephemeral tokens. The browser then connects directly to the Grok realtime voice API. The frontend stays the same when you change the server behind it.
 
 > **Note:** These are example implementations for learning and development, and they aren't production-ready without additional hardening.
 
@@ -26,11 +26,11 @@ This example builds a voice agent that runs in the browser, with a React client 
 All examples follow this architecture:
 ```
 Browser (Web Client)
-    ↓ WebSocket + REST API
-    ↓
+    ↓ POST /session
 Backend (Python or Node.js)
+    ↓ client secret
+Browser (Web Client)
     ↓ WebSocket
-    ↓
 XAI Realtime Voice API
 ```
 
@@ -54,8 +54,8 @@ All backends expose the **same REST and WebSocket API**, making them interchange
 #### XAI backends
 **Location**: `xai/`
 
-- **Python**: `xai/backend-python/` - FastAPI + websockets
-- **Node.js**: `xai/backend-nodejs/` - Express + ws
+- **Python**: `xai/backend-python/` - FastAPI
+- **Node.js**: `xai/backend-nodejs/` - Express
 
 ## Quick start
 
@@ -89,12 +89,9 @@ Navigate to `http://localhost:5173`
 ## Features
 
 ### Common to all backends
-- REST API for session management
-- WebSocket proxy to voice API
-- Server-side VAD (Voice Activity Detection)
-- Bidirectional audio streaming
-- PCM16 audio format with native sample rate support
+- `POST /session` to mint an ephemeral client secret
 - Health check endpoint
+- Voice and instruction defaults returned with the token
 
 ### Frontend features
 - Web Audio API for microphone and speaker
@@ -112,28 +109,10 @@ All backends implement the same API:
 ```
 GET  /                      - Service info
 GET  /health                - Health check
-POST /sessions              - Create session
-GET  /sessions              - List sessions
-DELETE /sessions/:id        - Delete session
+POST /session               - Mint an ephemeral client secret
 ```
 
-### WebSocket endpoint
-```
-WS /ws/:session_id          - Audio streaming
-```
-
-### WebSocket messages
-
-**Client → Server:**
-```json
-{"type": "input_audio_buffer.append", "audio": "base64..."}
-{"type": "input_audio_buffer.commit"}
-{"type": "response.create"}
-```
-
-**Server → Client:**
-- All XAI API events are forwarded
-- Includes: audio, transcripts, status updates, errors
+`POST /session` returns `client_secret.value`, `client_secret.expires_at`, `voice`, and `instructions`. The browser then opens the realtime WebSocket with that token.
 
 ## Configuration
 
@@ -141,9 +120,6 @@ WS /ws/:session_id          - Audio streaming
 ```bash
 # API key
 XAI_API_KEY=your_key
-
-# API endpoint
-API_URL=wss://api.x.ai/v1/realtime
 
 # Server configuration (same for all)
 PORT=8000
@@ -172,10 +148,10 @@ All examples use:
 - **Sample Rate**: Native browser sample rate (typically 48kHz, 44.1kHz, or 24kHz) - auto-detected
 - **Format**: PCM16 (16-bit signed integer)
 - **Channels**: Mono
-- **Transport**: Base64 encoded in JSON WebSocket messages
+- **Transport**: Base64 encoded in JSON WebSocket messages to the realtime API
 - **Chunk Duration**: ~100ms
 
-**Note**: The XAI backend supports native sample rates. The frontend automatically detects the browser's native audio sample rate and configures the session accordingly, eliminating resampling overhead and improving audio quality.
+**Note**: The frontend automatically detects the browser's native audio sample rate and configures the session accordingly, eliminating resampling overhead and improving audio quality.
 
 ## Prerequisites
 
