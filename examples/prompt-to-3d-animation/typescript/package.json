@@ -1,0 +1,28 @@
+{
+  "name": "prompt-to-3d-animation",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=../../../.env --experimental-strip-types --no-warnings=ExperimentalWarning src/index.ts",
+    "web": "node --env-file-if-exists=../../../.env --experimental-strip-types --no-warnings=ExperimentalWarning src/server.ts",
+    "typecheck": "tsc && tsc -p public",
+    "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test --test-concurrency=1 \"test/unit/*.test.ts\" test/integration.test.ts test/e2e.test.ts",
+    "test:unit": "node --experimental-strip-types --no-warnings=ExperimentalWarning --test \"test/unit/*.test.ts\"",
+    "test:live": "node --env-file-if-exists=../../../.env --experimental-strip-types --no-warnings=ExperimentalWarning --test test/live.test.ts",
+    "mock": "node --experimental-strip-types --no-warnings=ExperimentalWarning test/mock-grok.ts"
+  },
+  "dependencies": {
+    "@grok/sdk": "^0.2.14",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2"
+  }
+}
