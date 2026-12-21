@@ -4,14 +4,13 @@
 > **These are example implementations for learning and development purposes only.**
 > **NOT PRODUCTION-READY WITHOUT ADDITIONAL HARDENING.**
 
-FastAPI-based WebSocket proxy server for XAI's realtime voice API. Designed for web clients with browser-based audio capture and playback.
+FastAPI server that mints ephemeral tokens for direct browser connections to XAI's realtime voice API.
 
 ## Features
 
-- REST API for session management
-- WebSocket proxy to XAI realtime voice API
-- Server-side VAD (Voice Activity Detection)
-- Bidirectional audio streaming (PCM16 with native sample rate support)
+- `POST /session` to mint an ephemeral client secret
+- Health check endpoint
+- Voice and instruction defaults returned with the token
 - Real-time message logging
 
 ## Prerequisites
@@ -59,7 +58,6 @@ python main.py
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `XAI_API_KEY` | Your XAI API key (required) | - |
-| `API_URL` | XAI API endpoint | `wss://api.x.ai/v1/realtime` |
 | `PORT` | Server port | `8000` |
 | `INSTRUCTIONS` | Bot system instructions | "You are a helpful voice assistant..." |
 | `VOICE` | Voice model to use | `ara` |
@@ -78,49 +76,22 @@ Health check endpoint.
 {
   "status": "healthy",
   "provider": "XAI",
-  "timestamp": "2025-12-03T...",
-  "sessions_active": 0
+  "timestamp": "2025-12-03T..."
 }
 ```
 
-#### `POST /sessions`
-Create a new session.
+#### `POST /session`
+Mint an ephemeral client secret for a direct browser connection to the realtime API.
 ```json
 {
-  "session_id": "uuid",
-  "websocket_url": "/ws/{session_id}"
+  "client_secret": {
+    "value": "...",
+    "expires_at": 1730000000
+  },
+  "voice": "ara",
+  "instructions": "You are a helpful voice assistant..."
 }
 ```
-
-#### `GET /sessions`
-List all active sessions.
-
-#### `DELETE /sessions/{session_id}`
-Delete a specific session.
-
-### WebSocket Endpoint
-
-#### `WS /ws/{session_id}`
-WebSocket connection for bidirectional audio streaming.
-
-**Client → Server Messages:**
-```json
-{"type": "input_audio_buffer.append", "audio": "base64_pcm16_native_rate"}
-{"type": "input_audio_buffer.commit"}
-{"type": "response.create"}
-```
-
-**Server → Client Messages:**
-All XAI API events are forwarded to the client, including:
-- `conversation.created`
-- `session.updated`
-- `input_audio_buffer.speech_started`
-- `input_audio_buffer.speech_stopped`
-- `response.output_audio.delta` - Bot audio (base64 PCM16 at native sample rate)
-- `response.output_audio_transcript.delta` - Bot speech transcript
-- `response.created`
-- `response.done`
-- `error`
 
 ## Audio Format
 
@@ -139,10 +110,7 @@ Test the server with curl:
 curl http://localhost:8000/health
 
 # Create session
-curl -X POST http://localhost:8000/sessions
-
-# List sessions
-curl http://localhost:8000/sessions
+curl -X POST http://localhost:8000/session
 ```
 
 ## Development
@@ -163,11 +131,11 @@ uvicorn.run(
 
 ```
 Web Client (Browser)
-    ↓ WebSocket
-    ↓
+    ↓ POST /session
 FastAPI Server (this)
+    ↓ client secret
+Web Client (Browser)
     ↓ WebSocket
-    ↓
 XAI Realtime Voice API
 ```
 
@@ -175,6 +143,7 @@ XAI Realtime Voice API
 
 - `fastapi` - Web framework
 - `uvicorn` - ASGI server
-- `websockets` - WebSocket client library
+- `httpx` - HTTP client for ephemeral tokens
 - `python-dotenv` - Environment variable management
+- `slowapi` - Rate limiting
 
