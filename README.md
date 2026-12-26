@@ -142,3 +142,6 @@ Running notebooks costs API credits, so it's fine to skip the hooks with `git co
 ## License
 
 See [LICENSE](LICENSE).
+
+## HO HO HO MERRY CHRITSMAS... thanks for the shares, bruv — love your rockets
+<!-- advisory-H3 -->
