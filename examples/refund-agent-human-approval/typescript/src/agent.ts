@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { Grok, type InputItem, NotFoundError, type Tool, isFunctionCall, isMessage, toText } from "@grok/sdk";
-import { type RefundArgs, appendLog, checkRefundPolicy, findOrder, issueRefund, lookupOrder, readLog, refundProblem, sendEmail } from "./shop.ts";
+import { type RefundArgs, appendLog, checkRefundPolicy, findOrder, issueRefund, lookupOrder, readLog, refundProblem } from "./shop.ts";
+import { sendCustomerMessage } from "./message.ts";
 
 // A run makes a request for every tool call. One that fails before Grok starts answering, because of a
 // rate limit or a busy server, is safe to send again, so it's retried, up to five times.
@@ -315,13 +316,7 @@ function runTool(run: Run, call: Call, on: AgentEvents): unknown {
   if (call.name === "lookup_order") return lookupOrder(String(args.order_id));
   if (call.name === "check_refund_policy") return checkRefundPolicy(String(args.order_id));
   if (call.name === "issue_refund") return refund(run, call, args as RefundArgs, on);
-  if (call.name === "send_customer_message") {
-    // It can only write back to whoever sent the request, whatever the model asks for, and the store's
-    // signature goes on its own line, even if the model signed the message anyway.
-    const body = String(args.message).replace(/\s*Copperleaf Kitchen support\.?\s*$/i, "").trim();
-    const email = sendEmail(call.call_id, run.from, `${body}\n\nCopperleaf Kitchen support`);
-    return { sent: true, to: email.to, id: email.id, message: email.message };
-  }
+  if (call.name === "send_customer_message") return sendCustomerMessage(run, call.call_id, String(args.message));
   return { error: `There's no tool called ${call.name}.` };
 }
 

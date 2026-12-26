@@ -47,6 +47,10 @@ Open http://localhost:3000. The page works like a support helpdesk, with the inb
 4. Try the other cases. **Reject** asks for a note, and the agent uses it to explain the decision to the customer. **Past 30 days** is a request the policy doesn't allow, so the agent says no without asking anyone. **Stop** cancels a run partway, and **Resume** continues it from the last response it stored.
 5. Click **Angry customer**. Priya wants all $94.95 back for order A1066, including a gift card that's final sale. The agent proposes refunding only the skillet, $31.50 after the return fee, and once someone approves, Grok plays Priya and writes back: she won't accept it, threatens a chargeback and a one-star review, and asks for a manager. The agent stays calm, keeps to the policy, and flags the threats in its note for the team. Each reply from the customer is marked as written by Grok, and after three, or sooner if she gives up, the conversation ends. Under any resolved ticket, **Reply as the customer** lets you push back yourself.
 
+Run `node --experimental-strip-types --test src/message.test.ts` from the TypeScript directory to replay a rejection offline. The test tries to send “I refunded $48 to your card.” after a rejection. The outbox stays empty until the agent sends a truthful update. A completed refund with the matching amount allows the original draft.
+
+The check covers explicit first-person claims such as “I refunded $48” in this example. Other wording can slip through. For stronger guarantees, have the application write the confirmation from the payment receipt.
+
 To try the crash path, start the server with `CRASH_AFTER_REFUND=1 npm run web` and approve a refund. The process exits right after the refund goes through, before the run saves that it did. Start the server again without the variable. It picks up the run by itself, the payment provider hands back the refund it already made instead of making a second one, and the audit log records the reuse.
 
 The terminal version runs the same flow, and every command is a new process:
