@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -150,10 +151,11 @@ def render_registry(examples: list[dict]) -> str:
 
 def markdown_files() -> list[Path]:
     listed = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout.split()
-    return [ROOT / name for name in listed if (ROOT / name).is_file()]
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.md"],
+        cwd=ROOT, capture_output=True, check=True,
+    ).stdout.split(b"\0")
+    paths = (ROOT / os.fsdecode(name) for name in listed if name)
+    return [path for path in paths if path.is_file()]
 
 
 def broken_links() -> list[str]:
