@@ -95,6 +95,10 @@ def sort_key(example: dict) -> tuple[int, str]:
     return LEVELS.index(example["level"]), example["title"].lower()
 
 
+def table_cell(text: str) -> str:
+    return " ".join(text.splitlines()).replace("|", "\\|")
+
+
 def render_catalog(examples: list[dict]) -> str:
     lines = []
     for kind, heading in TYPE_HEADINGS.items():
@@ -108,8 +112,9 @@ def render_catalog(examples: list[dict]) -> str:
                 f"[{LANGUAGE_NAMES[lang]}]({base}/{'' if rel == '.' else rel.strip('/') + '/'})"
                 for lang, rel in example["code"].items()
             )
-            description = example["description"].replace("|", "\\|")
-            lines.append(f"| [{example['title']}]({base}/) | {description} | {example['level'].capitalize()} | {code} |")
+            title = table_cell(example["title"])
+            description = table_cell(example["description"])
+            lines.append(f"| [{title}]({base}/) | {description} | {example['level'].capitalize()} | {code} |")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
