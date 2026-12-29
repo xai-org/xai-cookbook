@@ -227,10 +227,10 @@ export function useAudioStream(): UseAudioStreamReturn {
     currentPlaybackSourceRef.current = source;
 
     source.onended = () => {
-      // Clear reference when playback ends naturally
-      if (currentPlaybackSourceRef.current === source) {
-        currentPlaybackSourceRef.current = null;
-      }
+      // stop() also fires ended, possibly after the next turn has started.
+      if (currentPlaybackSourceRef.current !== source) return;
+
+      currentPlaybackSourceRef.current = null;
       playNextChunk(audioContext);
     };
 
