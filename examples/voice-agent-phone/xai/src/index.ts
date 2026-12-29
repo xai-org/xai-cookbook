@@ -121,7 +121,7 @@ app.post("/call-status", async (req, res) => {
 // ========================================
 // Twilio Media Stream Websocket Endpoint
 // ========================================
-app.ws("/media-stream/:callId", async (ws, req) => {
+app.ws("/media-stream/:callId", (ws, req) => {
   const callId = req.params.callId;
   
   console.log(`\n[${callId}] === CALL STARTED ===`);
@@ -137,29 +137,37 @@ app.ws("/media-stream/:callId", async (ws, req) => {
   // Create raw WebSocket connection to x.ai
   const WebSocket = require('ws');
   const xaiWs = new WebSocket(API_URL, {
+    handshakeTimeout: 10000,
     headers: {
       'Authorization': `Bearer ${XAI_API_KEY}`,
       'Content-Type': 'application/json'
     }
   });
 
-  // Wait for x.ai WebSocket to be ready
-  await new Promise((resolve, reject) => {
-    const wsTimeout = setTimeout(() => {
+  // Subscribe before the handshake completes. Closing a CONNECTING socket
+  // emits an error followed by close, so teardown must be safe to repeat.
+  let ended = false;
+  const endCall = () => {
+    if (ended) return;
+    ended = true;
+    if (xaiWs.readyState === WebSocket.CONNECTING || xaiWs.readyState === WebSocket.OPEN) {
       xaiWs.close();
-      reject(new Error("x.ai WebSocket connection timeout"));
-    }, 10000);
+    }
+    if (ws.readyState === WebSocket.OPEN) ws.close();
+  };
 
-    xaiWs.on('open', () => {
-      clearTimeout(wsTimeout);
-      logEvent(callId, 'websocket.open');
-      resolve(null);
-    });
-
-    xaiWs.on('error', (error: any) => {
-      clearTimeout(wsTimeout);
-      reject(error);
-    });
+  xaiWs.on('open', () => logEvent(callId, 'websocket.open'));
+  xaiWs.on('error', (error: Error) => {
+    if (!ended) logEvent(callId, 'websocket.error', error.message);
+  });
+  xaiWs.on('close', (code: number) => {
+    logEvent(callId, 'websocket.close', `code=${code}`);
+    endCall();
+  });
+  tw.on("stop", endCall);
+  ws.on("close", () => {
+    logEvent(callId, 'twilio.close');
+    endCall();
   });
 
   // Flag to track when session is configured - DO NOT send audio until this is true
@@ -169,6 +177,7 @@ app.ws("/media-stream/:callId", async (ws, req) => {
 
   // Handle messages from x.ai WebSocket
   xaiWs.on('message', (data: Buffer) => {
+    if (ended) return;
     try {
       const message = JSON.parse(data.toString());
 
@@ -279,6 +288,7 @@ app.ws("/media-stream/:callId", async (ws, req) => {
             
             // Execute the tool
             const result = await handleToolCall(functionName, args);
+            if (ended) return;
             console.log(`[${callId}] FUNCTION RESULT: ${result}`);
             
             // Send the function result back to XAI
@@ -338,21 +348,6 @@ app.ws("/media-stream/:callId", async (ws, req) => {
     } catch (error) {
       console.error(`[${callId}] Error processing audio from Twilio:`, error);
     }
-  });
-
-  // Handle x.ai WebSocket errors
-  xaiWs.on('error', (error: any) => {
-    logEvent(callId, 'websocket.error', error?.message || String(error));
-  });
-
-  xaiWs.on('close', (code: number, reason: Buffer) => {
-    logEvent(callId, 'websocket.close', `code=${code}`);
-  });
-
-  // Handle Twilio WebSocket close
-  ws.on("close", () => {
-    logEvent(callId, 'twilio.close');
-    xaiWs.close();
   });
 });
 
