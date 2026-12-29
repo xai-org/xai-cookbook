@@ -1,0 +1,14 @@
+# Example watchlist: crypto + US macro, from named sources only.
+[watchlist]
+topics = ["BTC", "ETH", "US CPI", "FOMC"]
+hours = 24
+language = "Chinese"
+
+# X accounts whose posts x_search may draw from (max 10, no @).
+# Replace with the accounts you actually trust.
+handles = ["federalreserve", "BLS_gov"]
+exclude_handles = []
+
+# Web domains web_search may draw from (max 5). Empty = open web.
+domains = ["reuters.com", "bls.gov", "federalreserve.gov"]
+exclude_domains = []

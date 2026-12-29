@@ -356,6 +356,21 @@
   level: intermediate
   languages:
   - typescript
+- title: Watchlist to Signal Brief
+  seo_title: 'Market Signal Brief: Watchlist Research with the Grok API'
+  path: examples/watchlist-signal-brief/README.md
+  icon: line-chart
+  description: Turn a TOML watchlist into a cited signal brief with X Search and Web Search, then diff each run against the last to see what actually changed.
+  date: 2026-12-29
+  authors:
+  - Clark
+  tags:
+  - x-data
+  - web-search
+  type: app
+  level: intermediate
+  languages:
+  - python
 - title: Web Voice Agent
   seo_title: 'Web Voice Assistant: Browser Voice Agent with the Grok API'
   path: examples/voice-agent-web/README.md
