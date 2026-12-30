@@ -13,6 +13,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 # Load environment variables
 load_dotenv()
@@ -101,12 +102,15 @@ async def create_session(request: Request):
                 json={"expires_after": {"seconds": 300}},
             )
 
-        if response.status_code != 200:
+        if not response.is_success:
             print(f"❌ Failed to get ephemeral token: {response.status_code} {response.text}")
-            return {
-                "error": "Failed to create session",
-                "details": response.text,
-            }
+            return JSONResponse(
+                status_code=response.status_code,
+                content={
+                    "error": "Failed to create session",
+                    "details": response.text,
+                },
+            )
 
         data = response.json()
         print("✅ Ephemeral session created")
@@ -123,10 +127,13 @@ async def create_session(request: Request):
 
     except Exception as e:
         print(f"❌ Error creating session: {e}")
-        return {
-            "error": "Failed to create session",
-            "details": str(e),
-        }
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "Failed to create session",
+                "details": str(e),
+            },
+        )
 
 
 # ========================================
