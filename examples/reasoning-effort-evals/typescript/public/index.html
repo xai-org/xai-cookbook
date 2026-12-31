@@ -170,6 +170,7 @@
   @keyframes busy { to { background-color: #d9d6d1; } }
   .cell.pass { background: var(--positive); }
   .cell.fail { background: var(--negative); }
+  .cell.failed { background: var(--negative); opacity: 0.45; }
   .cell.focus { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
 
   .table-panel { flex: none; padding-bottom: 12px; }
@@ -202,6 +203,7 @@
   .feed-item .mark { margin-left: auto; font-size: 12px; font-weight: 500; }
   .feed-item.pass .mark { color: var(--positive); }
   .feed-item.fail .mark { color: var(--negative); }
+  .feed-item.failed .mark { color: var(--muted); }
   .feed-item p { margin: 0; overflow: hidden; font-size: 13px; line-height: 19px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
   .tag { padding: 0 7px; border-radius: 9999px; background: var(--bg); font-size: 11px; font-weight: 500; line-height: 18px; color: var(--muted); }
   .misses { display: grid; gap: 8px; }
@@ -295,7 +297,7 @@
       <section class="panel grid-panel">
         <div class="panel-head">
           <p class="label">Test cases</p><span class="note" id="grid-note"></span>
-          <div class="legend"><span><i style="background: var(--positive)"></i>Correct</span><span><i style="background: var(--negative)"></i>Wrong</span><span><i style="background: #d9d6d1"></i>Answering</span></div>
+          <div class="legend"><span><i style="background: var(--positive)"></i>Correct</span><span><i style="background: var(--negative)"></i>Wrong</span><span><i style="background: var(--negative); opacity: 0.45"></i>Failed</span><span><i style="background: #d9d6d1"></i>Answering</span></div>
         </div>
         <div class="rows" id="rows"></div>
       </section>
@@ -304,7 +306,7 @@
       <section class="panel table-panel">
         <div class="panel-head"><p class="label">Scorecard</p><span class="note" id="table-note"></span></div>
         <table class="score">
-          <thead><tr><th>Effort</th><th>Correct</th><th>Per 1,000 answers</th><th>Median latency</th><th>Reasoning</th></tr></thead>
+          <thead><tr><th>Effort</th><th>Correct</th><th>Failed</th><th>Per 1,000 answers</th><th>Median latency</th><th>Reasoning</th></tr></thead>
           <tbody id="table"></tbody>
         </table>
       </section>
@@ -568,8 +570,10 @@
     const cell = $("rows").querySelector(`.cell[data-effort="${effort}"][data-case="${CSS.escape(caseId)}"]`);
     if (!cell) return;
     const graded = run.graded.get(key(effort, caseId));
-    cell.className = `cell${graded ? (graded.passed ? " pass" : " fail") : run.answering.has(key(effort, caseId)) ? " answering" : ""}${run.focus === key(effort, caseId) ? " focus" : ""}`;
-    cell.title = graded ? `${caseId} at ${effort}: ${graded.passed ? "correct" : `wrong. ${graded.checks.find((check) => !check.pass)?.note ?? ""}`}` : `${caseId} at ${effort}`;
+    const status = graded ? (graded.failed ? " failed" : graded.passed ? " pass" : " fail") : run.answering.has(key(effort, caseId)) ? " answering" : "";
+    cell.className = `cell${status}${run.focus === key(effort, caseId) ? " focus" : ""}`;
+    const note = graded?.checks.find((check) => !check.pass)?.note ?? "";
+    cell.title = graded ? `${caseId} at ${effort}: ${graded.failed ? `failed. ${note}` : graded.passed ? "correct" : `wrong. ${note}`}` : `${caseId} at ${effort}`;
   }
 
   function renderTable() {
@@ -577,20 +581,24 @@
       const effort = row.dataset.effort;
       const summary = run.summaries.get(effort);
       const graded = gradedFor(effort);
-      const passed = graded.filter((item) => item.passed).length;
+      const scored = graded.filter((item) => !item.failed);
+      const failed = graded.length - scored.length;
+      const passed = scored.filter((item) => item.passed).length;
       const badges = `${run.pick === effort ? '<span class="badge pick">Good enough</span>' : ""}${run.best === effort && run.pick !== effort ? '<span class="badge">Best</span>' : ""}`;
       const meter = `<div class="meter"><i style="width: ${(graded.length / run.cases.length) * 100}%"></i></div>`;
       row.className = `${summary ? "done" : ""}${run.selected === effort ? " selected" : ""}`;
       $("rows").querySelector(`.row[data-effort="${effort}"]`)?.classList.toggle("selected", run.selected === effort);
       if (summary) {
-        row.innerHTML = `<td><span class="effort">${effort}</span>${badges}${meter}</td><td class="acc">${percent(summary.accuracy)}</td><td>${dollars(summary.costPer1000)}</td><td>${seconds(summary.latency)}</td><td>${summary.reasoningTokens.toLocaleString()}</td>`;
+        row.innerHTML = `<td><span class="effort">${effort}</span>${badges}${meter}</td><td class="acc">${percent(summary.accuracy)}</td><td>${summary.failed}</td><td>${dollars(summary.costPer1000)}</td><td>${seconds(summary.latency)}</td><td>${summary.reasoningTokens.toLocaleString()}</td>`;
         return;
       }
-      // Until every answer is in, the numbers cover the answers graded so far.
-      const latencies = graded.map((item) => item.latency).filter((value) => value !== null).sort((a, b) => a - b);
-      const reasoning = graded.length ? Math.round(graded.reduce((sum, item) => sum + item.reasoningTokens, 0) / graded.length).toLocaleString() : "–";
-      row.innerHTML = `<td><span class="effort">${effort}</span>${meter}</td><td class="acc pending">${graded.length ? percent((passed / graded.length) * 100) : "–"}</td><td class="pending">${graded.length ? dollars(costPer1000(graded)) : "–"}</td><td class="pending">${latencies.length ? seconds(latencies[Math.floor(latencies.length / 2)]) : "–"}</td><td class="pending">${reasoning}</td>`;
+      // Until every answer is in, the numbers cover the answers scored so far.
+      const latencies = scored.map((item) => item.latency).filter((value) => value !== null).sort((a, b) => a - b);
+      const reasoning = scored.length ? Math.round(scored.reduce((sum, item) => sum + item.reasoningTokens, 0) / scored.length).toLocaleString() : "–";
+      row.innerHTML = `<td><span class="effort">${effort}</span>${meter}</td><td class="acc pending">${scored.length ? percent((passed / scored.length) * 100) : "–"}</td><td class="pending">${failed || "–"}</td><td class="pending">${scored.length ? dollars(costPer1000(scored)) : "–"}</td><td class="pending">${latencies.length ? seconds(latencies[Math.floor(latencies.length / 2)]) : "–"}</td><td class="pending">${reasoning}</td>`;
     });
+    const scored = [...run.summaries.values()][0]?.cases;
+    $("table-note").textContent = scored !== undefined && scored < run.cases.length ? `${run.model} · ${scored} of ${run.cases.length} cases scored` : run.model;
   }
 
   // Each effort's point shows the answers graded so far, dashed, until all of them are in.
@@ -598,8 +606,9 @@
     const summary = run.summaries.get(effort);
     if (summary) return { effort, accuracy: summary.accuracy, cost: summary.costPer1000, final: true };
     const graded = gradedFor(effort);
-    if (graded.length < 3) return null;
-    return { effort, accuracy: (graded.filter((item) => item.passed).length / graded.length) * 100, cost: costPer1000(graded), final: false, count: graded.length };
+    const scored = graded.filter((item) => !item.failed);
+    if (scored.length < 3) return null;
+    return { effort, accuracy: (scored.filter((item) => item.passed).length / scored.length) * 100, cost: costPer1000(scored), final: false, count: scored.length };
   }
 
   function renderChart() {
@@ -736,9 +745,10 @@
     }
     const effort = run.selected;
     const graded = gradedFor(effort);
-    const wrong = graded.filter((item) => !item.passed);
-    const done = run.summaries.has(effort);
-    head.innerHTML = `<p class="label">Wrong at ${effort}</p><span class="spacer"></span><span class="note">${wrong.length} of ${done ? run.cases.length : `${graded.length} graded`}</span>${events ? '<button type="button" class="back" id="live">Latest answers</button>' : ""}`;
+    const scored = graded.filter((item) => !item.failed);
+    const wrong = scored.filter((item) => !item.passed);
+    const summary = run.summaries.get(effort);
+    head.innerHTML = `<p class="label">Wrong at ${effort}</p><span class="spacer"></span><span class="note">${wrong.length} of ${summary ? summary.cases : `${scored.length} scored`}</span>${events ? '<button type="button" class="back" id="live">Latest answers</button>' : ""}`;
     $("live")?.addEventListener("click", () => {
       run.view = "feed";
       run.selected = null;
@@ -748,14 +758,16 @@
     });
     body.innerHTML = wrong.length
       ? `<div class="misses">${wrong.sort((a, b) => order(a) - order(b)).map(missCard).join("")}</div>`
-      : `<p class="empty-note">${done ? `Every answer at ${effort} passed its checks.` : `No wrong answers at ${effort} so far.`}</p>`;
+      : `<p class="empty-note">${summary ? (summary.failed ? `No wrong answers at ${effort} among the scored cases.` : `Every answer at ${effort} passed its checks.`) : `No wrong answers at ${effort} so far.`}</p>`;
     body.querySelectorAll(".miss").forEach((card) => (card.onclick = () => showCase(effort, card.dataset.case)));
   }
 
   function feedItem(graded) {
     const failed = graded.checks.find((check) => !check.pass);
     const text = failed ? `${failed.name}: ${failed.note}` : summarizeAnswer(graded.answer);
-    return `<div class="feed-item ${graded.passed ? "pass" : "fail"}" data-effort="${graded.effort}" data-case="${escapeHtml(graded.caseId)}"><header><span class="tag">${graded.effort}</span><b>${escapeHtml(graded.caseId)}</b><span class="mark">${graded.passed ? "Correct" : "Wrong"}</span></header><p>${escapeHtml(text)}</p></div>`;
+    const status = graded.failed ? "failed" : graded.passed ? "pass" : "fail";
+    const mark = graded.failed ? "Failed" : graded.passed ? "Correct" : "Wrong";
+    return `<div class="feed-item ${status}" data-effort="${graded.effort}" data-case="${escapeHtml(graded.caseId)}"><header><span class="tag">${graded.effort}</span><b>${escapeHtml(graded.caseId)}</b><span class="mark">${mark}</span></header><p>${escapeHtml(text)}</p></div>`;
   }
 
   function missCard(graded) {
