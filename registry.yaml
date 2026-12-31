@@ -32,6 +32,21 @@
   level: beginner
   languages:
   - typescript
+- title: Multilingual Hours Lookup
+  seo_title: Multilingual Lookup with Structured Outputs and the Grok API
+  path: examples/multilingual-hours/README.md
+  icon: translate
+  description: Ask in Spanish when a library closes, let Grok pick the branch and weekday, and cite the exact row in a French or Japanese timetable.
+  date: 2026-12-30
+  authors:
+  - devshashwat
+  tags:
+  - chat
+  - structured-output
+  type: recipe
+  level: beginner
+  languages:
+  - typescript
 - title: Photo to Talking Character
   seo_title: 'AI Talking Photo: Make a Picture Talk with Grok Imagine'
   path: examples/photo-to-talking-character/README.md
