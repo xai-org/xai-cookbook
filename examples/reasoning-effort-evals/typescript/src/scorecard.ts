@@ -30,6 +30,8 @@ export type Graded = {
   error: string | null;
   checks: Check[];
   passed: boolean;
+  // A request failed, so the case is left out of accuracy and cost.
+  failed: boolean;
   cost: number;
   // Milliseconds, or null for batched requests, which wait in a queue.
   latency: number | null;
@@ -41,6 +43,7 @@ export type Summary = {
   effort: Effort;
   cases: number;
   passed: number;
+  failed: number;
   accuracy: number;
   cost: number;
   costPer1000: number;
@@ -99,8 +102,8 @@ const COMPARE_PROMPT = `Two assistants answered the same input. Decide which ans
 const Comparison = z.object({ reason: z.string(), better: z.enum(["A", "B", "tie"]) });
 
 // Answers every case at every reasoning effort, grades the answers, and finds the cheapest effort within
-// TOLERANCE points of the best. Reports each answer as soon as it's graded and each effort as soon as
-// all of its answers are.
+// TOLERANCE points of the best. Reports each answer as soon as it's graded and each effort's summary once
+// every effort has finished, so all summaries share the same cases.
 export async function runScorecard(task: Task, { batch = false } = {}, on: ScorecardEvents = {}, signal?: AbortSignal): Promise<Scorecard> {
   const started = Date.now();
   const model = batch ? BATCH_MODEL : MODEL;
@@ -127,21 +130,15 @@ export async function runScorecard(task: Task, { batch = false } = {}, on: Score
   };
 
   const graded: Graded[] = [];
-  const summaries: Summary[] = [];
-  const record = (effort: Effort, result: Graded) => {
+  const record = (result: Graded) => {
     graded.push(result);
     on.graded?.(result);
-    const done = graded.filter((item) => item.effort === effort);
-    if (done.length < task.cases.length) return;
-    const summary = summarize(effort, done);
-    summaries.push(summary);
-    on.finished?.(summary);
   };
 
   if (batch) {
     const grading: Array<Promise<void>> = [];
     await answerInBatch(run, on, (effort, item, answered) => {
-      grading.push(run.queue(async () => record(effort, await grade(run, item, effort, answered))));
+      grading.push(run.queue(async () => record(await grade(run, item, effort, answered))));
     });
     await Promise.all(grading);
   } else {
@@ -150,14 +147,15 @@ export async function runScorecard(task: Task, { batch = false } = {}, on: Score
       task.cases.map((item) =>
         run.queue(async () => {
           on.answering?.(effort, item.id);
-          record(effort, await grade(run, item, effort, await answer(run, effort, item)));
+          record(await grade(run, item, effort, await answer(run, effort, item)));
         }),
       ),
     );
     await Promise.all(jobs);
   }
 
-  const ordered = EFFORTS.map((effort) => summaries.find((summary) => summary.effort === effort)!);
+  const ordered = summarizeAll(graded);
+  for (const summary of ordered) on.finished?.(summary);
   const { best, pick } = pickSetting(ordered);
   let headToHead: HeadToHead | null = null;
   if (pick.effort !== best.effort && task.cases.some((item) => judged(task, item))) {
@@ -235,7 +233,7 @@ async function answer(run: Run, effort: Effort, item: Case): Promise<Answered> {
     response = await create(run, answerRequest(run, effort, item));
   } catch (error) {
     if (run.signal?.aborted) throw error;
-    return { answer: null, error: `The request failed: ${errorMessage(error)}`, cost: 0, latency: null, reasoningTokens: 0, reasoning: "" };
+    return { answer: null, error: `The request failed: ${errorMessage(error)}`, failed: true, cost: 0, latency: null, reasoningTokens: 0, reasoning: "" };
   }
   const usage = response.usage;
   const answered = {
@@ -249,9 +247,9 @@ async function answer(run: Run, effort: Effort, item: Case): Promise<Answered> {
       .join("\n"),
   };
   try {
-    return { ...answered, answer: response.toJson(run.answer), error: null };
+    return { ...answered, answer: response.toJson(run.answer), error: null, failed: false };
   } catch (error) {
-    return { ...answered, answer: null, error: `The answer didn't match the schema: ${errorMessage(error)}` };
+    return { ...answered, answer: null, error: `The answer didn't match the schema: ${errorMessage(error)}`, failed: false };
   }
 }
 
@@ -278,14 +276,14 @@ async function answerInBatch(run: Run, on: ScorecardEvents, onAnswer: (effort: E
     run.signal,
   );
   for (const [id, { effort, item }] of requests) {
-    if (!seen.has(id)) onAnswer(effort, item, { answer: null, error: "The batch returned no result", cost: 0, latency: null, reasoningTokens: 0, reasoning: "" });
+    if (!seen.has(id)) onAnswer(effort, item, { answer: null, error: "The batch returned no result", failed: true, cost: 0, latency: null, reasoningTokens: 0, reasoning: "" });
   }
 }
 
 // Batch results come back in the Chat Completions format, which the SDK doesn't wrap in a response
 // object, so there's no toJson() here and the answer is validated with the schema directly.
 function fromBatchResult(run: Run, result: BatchResult): Answered {
-  const failed = { answer: null, cost: 0, latency: null, reasoningTokens: 0, reasoning: "" };
+  const failed = { answer: null, failed: true, cost: 0, latency: null, reasoningTokens: 0, reasoning: "" };
   const outcome = result.batch_result;
   if ("error" in outcome) return { ...failed, error: `The request failed: ${outcome.error}` };
   if (typeof outcome.response !== "object" || !("chat_get_completion" in outcome.response)) {
@@ -296,6 +294,7 @@ function fromBatchResult(run: Run, result: BatchResult): Answered {
   const usage = completion.usage;
   const answered = {
     // Batch results report their cost in ticks, ten billion to the dollar.
+    failed: false,
     cost: (usage?.cost_in_usd_ticks ?? 0) / 1e10,
     latency: null,
     reasoningTokens: usage?.completion_tokens_details.reasoning_tokens ?? 0,
@@ -314,16 +313,19 @@ function fromBatchResult(run: Run, result: BatchResult): Answered {
 
 async function grade(run: Run, item: Case, effort: Effort, answered: Answered): Promise<Graded> {
   const checks: Check[] = answered.answer ? checkAnswer(run.task, item, answered.answer) : [{ name: "answer", by: "code", pass: false, note: answered.error ?? "" }];
+  let failed = answered.failed;
   // An answer that fails a code check is wrong whatever the judge thinks, so it's never sent to the judge.
   if (answered.answer && checks.every((check) => check.pass) && judged(run.task, item)) {
-    checks.push(...(await judge(run, item, answered.answer)));
+    const verdict = await judge(run, item, answered.answer);
+    checks.push(...verdict.checks);
+    failed = verdict.failed;
   }
   const passed = checks.every((check) => check.pass);
-  return { effort, caseId: item.id, ...answered, reasoning: passed ? "" : answered.reasoning, checks, passed };
+  return { effort, caseId: item.id, ...answered, failed, reasoning: passed ? "" : answered.reasoning, checks, passed };
 }
 
 // The judge sees the answer but never which effort wrote it.
-async function judge(run: Run, item: Case, answer: Answer): Promise<Check[]> {
+async function judge(run: Run, item: Case, answer: Answer): Promise<{ checks: Check[]; failed: boolean }> {
   try {
     const response = await create(run, {
       model: MODEL,
@@ -336,16 +338,22 @@ async function judge(run: Run, item: Case, answer: Answer): Promise<Check[]> {
       prompt_cache_key: `${run.cacheKey}-judge`,
     });
     run.gradingCost += response.usage.cost_usd ?? 0;
-    return Object.entries(response.toJson(run.verdicts)).map(([name, { reason, pass }]) => ({ name, by: "judge" as const, pass, note: reason }));
+    return {
+      checks: Object.entries(response.toJson(run.verdicts)).map(([name, { reason, pass }]) => ({ name, by: "judge" as const, pass, note: reason })),
+      failed: false,
+    };
   } catch (error) {
     if (run.signal?.aborted) throw error;
-    return [{ name: "judge", by: "judge", pass: false, note: `The judge couldn't grade it: ${errorMessage(error)}` }];
+    return {
+      checks: [{ name: "judge", by: "judge", pass: false, note: `The judge couldn't grade it: ${errorMessage(error)}` }],
+      failed: true,
+    };
   }
 }
 
 // Compares the free text of the picked effort's answers with the best effort's, case by case.
 async function compareSettings(run: Run, pick: Effort, best: Effort, graded: Graded[]): Promise<HeadToHead> {
-  const answers = (effort: Effort) => new Map(graded.flatMap((item) => (item.effort === effort && item.answer ? [[item.caseId, item.answer] as const] : [])));
+  const answers = (effort: Effort) => new Map(graded.flatMap((item) => (item.effort === effort && !item.failed && item.answer ? [[item.caseId, item.answer] as const] : [])));
   const picked = answers(pick);
   const top = answers(best);
   const cases = run.task.cases.filter((item) => picked.has(item.id) && top.has(item.id) && judged(run.task, item));
@@ -392,18 +400,28 @@ function background(task: Task): string {
   return `Rubric:\n${rubric.join("\n")}\n\nThe instructions the assistant followed:\n${task.prompt}`;
 }
 
-function summarize(effort: Effort, graded: Graded[]): Summary {
-  const passed = graded.filter((item) => item.passed).length;
-  const cost = graded.reduce((sum, item) => sum + item.cost, 0);
+// Every effort is scored on the same cases: the ones none of them failed, so a failed request can't
+// make one effort look better or cheaper.
+function summarizeAll(graded: Graded[]): Summary[] {
+  const answered = EFFORTS.map((effort) => new Set(graded.filter((item) => item.effort === effort && !item.failed).map((item) => item.caseId)));
+  const common = new Set([...answered[0]].filter((caseId) => answered.every((ids) => ids.has(caseId))));
+  return EFFORTS.map((effort) => summarize(effort, graded.filter((item) => item.effort === effort), common));
+}
+
+function summarize(effort: Effort, graded: Graded[], common: Set<string>): Summary {
+  const scored = graded.filter((item) => common.has(item.caseId));
+  const passed = scored.filter((item) => item.passed).length;
+  const cost = scored.reduce((sum, item) => sum + item.cost, 0);
   return {
     effort,
-    cases: graded.length,
+    cases: scored.length,
     passed,
-    accuracy: (passed / graded.length) * 100,
+    failed: graded.filter((item) => item.failed).length,
+    accuracy: scored.length ? (passed / scored.length) * 100 : 0,
     cost,
-    costPer1000: (cost / graded.length) * 1000,
-    latency: median(graded.flatMap((item) => (item.latency === null ? [] : [item.latency]))),
-    reasoningTokens: Math.round(graded.reduce((sum, item) => sum + item.reasoningTokens, 0) / graded.length),
+    costPer1000: scored.length ? (cost / scored.length) * 1000 : 0,
+    latency: median(scored.flatMap((item) => (item.latency === null ? [] : [item.latency]))),
+    reasoningTokens: scored.length ? Math.round(scored.reduce((sum, item) => sum + item.reasoningTokens, 0) / scored.length) : 0,
   };
 }
 

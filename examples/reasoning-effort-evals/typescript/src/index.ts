@@ -47,16 +47,20 @@ try {
 }
 
 const { summaries, best, pick, headToHead, graded: answers } = scorecard;
-console.log(`\n${styleText("bold", "effort   correct   per 1,000 answers   median latency   reasoning tokens")}`);
+console.log(`\n${styleText("bold", "effort   correct   per 1,000 answers   median latency   reasoning tokens   failed")}`);
 for (const summary of summaries) {
   const columns = [
     summary.effort.padEnd(9),
     percent(summary.accuracy).padEnd(10),
     dollars(summary.costPer1000).padEnd(20),
     seconds(summary.latency).padEnd(17),
-    String(summary.reasoningTokens),
+    String(summary.reasoningTokens).padEnd(17),
+    String(summary.failed),
   ];
   console.log(columns.join(""));
+}
+if (summaries.some((summary) => summary.cases < task.cases.length)) {
+  console.log(styleText("dim", `\nScored on ${plural(summaries[0].cases, "case")} that every effort answered, out of ${task.cases.length}.`));
 }
 
 const picked = summaries.find((summary) => summary.effort === pick)!;
@@ -73,7 +77,7 @@ if (headToHead) {
   console.log(`Head to head, ${pick}'s answers beat ${best}'s in ${headToHead.wins} cases, tied in ${headToHead.ties}, and lost ${headToHead.losses}.`);
 }
 
-const wrong = answers.filter((answer) => answer.effort === pick && !answer.passed);
+const wrong = answers.filter((answer) => answer.effort === pick && !answer.passed && !answer.failed);
 console.log(styleText("bold", `\nWrong at ${pick}: ${wrong.length} of ${picked.cases}`));
 for (const answer of wrong) {
   for (const check of answer.checks.filter((check) => !check.pass)) console.log(`  ${answer.caseId} ${check.name}: ${check.note}`);
@@ -85,7 +89,8 @@ console.log(`\nSaved ${saved}`);
 console.log(`This scorecard cost ${dollars(cost)}: ${dollars(scorecard.cost.answers)} for the answers and ${dollars(scorecard.cost.grading)} for grading. It took ${duration(scorecard.seconds)}.`);
 
 function describe(summary: Summary): string {
-  return `${percent(summary.accuracy)} correct, ${dollars(summary.costPer1000)} per 1,000 answers${summary.latency === null ? "" : `, ${seconds(summary.latency)} median`}`;
+  const failed = summary.failed ? `, ${plural(summary.failed, "failed request")}` : "";
+  return `${percent(summary.accuracy)} correct, ${dollars(summary.costPer1000)} per 1,000 answers${summary.latency === null ? "" : `, ${seconds(summary.latency)} median`}${failed}`;
 }
 
 function percent(value: number): string {
