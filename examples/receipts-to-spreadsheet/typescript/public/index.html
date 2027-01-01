@@ -805,10 +805,13 @@
     const disagreement = receipt.disagreements?.find((other) => other.path === path);
     $("pick").hidden = !disagreement;
     if (disagreement) {
+      // Keep extra digits in the choices so rounding never makes different reads look identical.
+      const places = column?.key === "quantity" ? 0 : decimals(data.currency);
       const label = path === "line_items" ? "Only one read found a line. Add it below the line items if it's there:" : "The reads disagree:";
       $("pick").innerHTML = `<span>${label}</span>${disagreement.values
         .map((choice, read) => {
-          const text = `<b>READ ${read + 1}</b>${escapeHtml(choice === null ? "nothing" : display(choice, column ?? {}, data))}`;
+          const value = typeof choice === "number" ? choice.toLocaleString("en", { minimumFractionDigits: places, maximumFractionDigits: 20 }) : choice ?? "nothing";
+          const text = `<b>READ ${read + 1}</b>${escapeHtml(value)}`;
           return choice === null || path === "line_items" ? `<span class="chip">${text}</span>` : `<button type="button" class="chip" data-value='${escapeHtml(JSON.stringify(choice))}'>${text}</button>`;
         })
         .join("")}`;
