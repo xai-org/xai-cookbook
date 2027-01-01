@@ -202,21 +202,24 @@ export function compareReads(first: Read, second: Read): Row {
 // cell to mark, so it's listed under line_items as a whole.
 function findDisagreements(shown: Receipt, other: Receipt, shownRead: 1 | 2): Disagreement[] {
   const found: Disagreement[] = [];
+  // If the reads disagree on currency, keep the finer precision regardless of which read is shown.
+  const tolerance = halfUnit(Math.max(decimals(shown.currency), decimals(other.currency)));
   const add = (path: string, mine: unknown, theirs: unknown) => {
     found.push({ path, values: shownRead === 1 ? [mine, theirs] : [theirs, mine] });
   };
   for (const field of FIELDS) {
-    if (!same(shown[field], other[field])) add(field, shown[field], other[field]);
+    if (!same(shown[field], other[field], tolerance)) add(field, shown[field], other[field]);
   }
-  for (const [index, mine, theirs] of pairItems(shown.line_items, other.line_items)) {
+  for (const [index, mine, theirs] of pairItems(shown.line_items, other.line_items, tolerance)) {
     if (!mine) {
       add("line_items", null, `${theirs?.description} ${theirs?.amount}`);
       continue;
     }
     for (const field of ITEM_FIELDS) {
       // One read can leave out a unit price that the other works out from the amount, which is no disagreement.
-      if (field === "unit_price" && theirs && same(unitPrice(mine), unitPrice(theirs))) continue;
-      if (!same(mine[field], theirs?.[field] ?? null)) add(`line_items.${index}.${field}`, mine[field], theirs?.[field] ?? null);
+      if (field === "unit_price" && theirs && same(unitPrice(mine), unitPrice(theirs), tolerance)) continue;
+      const value = theirs?.[field] ?? null;
+      if (!same(mine[field], value, field === "quantity" ? 0 : tolerance)) add(`line_items.${index}.${field}`, mine[field], value);
     }
   }
   return found;
@@ -226,8 +229,8 @@ type LineItem = Receipt["line_items"][number];
 
 // Pairs the two reads' line items in order, so a line that only one read found doesn't throw off the lines
 // after it. Lines pair up when their names or amounts match. Each pair has the line's index in the first list.
-function pairItems(a: LineItem[], b: LineItem[]): Array<[number, LineItem | undefined, LineItem | undefined]> {
-  const match = (x: LineItem | undefined, y: LineItem | undefined) => !!x && !!y && (same(x.description, y.description) || same(x.amount, y.amount));
+function pairItems(a: LineItem[], b: LineItem[], tolerance: number): Array<[number, LineItem | undefined, LineItem | undefined]> {
+  const match = (x: LineItem | undefined, y: LineItem | undefined) => !!x && !!y && (same(x.description, y.description) || same(x.amount, y.amount, tolerance));
   const pairs: Array<[number, LineItem | undefined, LineItem | undefined]> = [];
   let [i, j] = [0, 0];
   while (i < a.length || j < b.length) {
@@ -242,11 +245,12 @@ function unitPrice(item: LineItem): number {
   return item.unit_price ?? item.amount / item.quantity;
 }
 
-// Case, spacing, and punctuation don't count as disagreements, and amounts only count to the cent.
-function same(a: unknown, b: unknown): boolean {
-  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < 0.005;
+// Ignore case, spacing, and punctuation. Only monetary amounts have a rounding tolerance.
+function same(a: unknown, b: unknown, tolerance = 0): boolean {
+  if (a === b) return true;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < tolerance;
   if (typeof a === "string" && typeof b === "string") return normalize(a) === normalize(b);
-  return a === b;
+  return false;
 }
 
 function normalize(text: string): string {
@@ -265,7 +269,7 @@ export function checkReceipt(value: unknown): Problem[] {
 function checkTotals(receipt: z.output<typeof ReceiptFields>, ctx: z.RefinementCtx): void {
   const places = decimals(receipt.currency);
   const money = (amount: number) => amount.toFixed(places);
-  const differ = (a: number, b: number) => Math.abs(a - b) >= 0.5 * 10 ** -places;
+  const differ = (a: number, b: number) => Math.abs(a - b) >= halfUnit(places);
   const report = (path: Array<string | number>, message: string) => ctx.addIssue({ code: "custom", path, message, input: receipt });
 
   receipt.line_items.forEach((item, index) => {
@@ -284,6 +288,10 @@ function checkTotals(receipt: z.output<typeof ReceiptFields>, ctx: z.RefinementC
     const parts = receipt.tax_included ? "the subtotal and tip, with the tax already in the prices," : "the subtotal, tax, and tip";
     report(["total"], `${parts} add up to ${money(total)}, but the total says ${money(receipt.total)}, so one of them is misread`);
   }
+}
+
+function halfUnit(places: number): number {
+  return 0.5 * 10 ** -places;
 }
 
 // How many decimals the currency's amounts have: 2 for USD, 0 for JPY.
